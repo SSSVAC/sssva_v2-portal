@@ -40,7 +40,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     : null;
 
   return {
-    title: `${definition.title}${monthLabel && isMonthScopedReport(category, slug) ? ` (${monthLabel})` : ""} - SSSVA Portal`
+    title: `${definition.title}${monthLabel ? ` (${monthLabel})` : ""} - SSSVA Portal`
   };
 }
 
