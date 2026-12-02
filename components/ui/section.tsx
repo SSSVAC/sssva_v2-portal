@@ -22,6 +22,12 @@ type SectionProps = {
    * in globals.css' print media). Screen rendering ignores it.
    */
   tone?: SectionTone;
+  /**
+   * Start expanded on a phone, where sections otherwise start collapsed.
+   * For a section that is the page's whole point, so a reader isn't met by a
+   * bare title. Desktop ignores open/closed either way.
+   */
+  defaultOpen?: boolean;
   children: ReactNode;
 };
 
@@ -55,12 +61,13 @@ export function Section({
   padded = false,
   printId,
   tone,
+  defaultOpen = false,
   children
 }: SectionProps) {
   return (
     <section className="section" data-print-id={printId} data-tone={tone}>
       <div className="section-head">
-        <details className="report-section">
+        <details className="report-section" open={defaultOpen}>
           <summary className="report-section-summary">
             <h3 className="section-title">{title}</h3>
             {count !== undefined && <span className="section-count">{count}</span>}

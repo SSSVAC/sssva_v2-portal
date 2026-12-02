@@ -131,6 +131,7 @@ export function MonthlyContributionsList({ months, rows, initialMonth }: Props) 
 
       <Section
         printId={PRINT_TARGET}
+        defaultOpen
         title={`Contributions — ${monthLabel}`}
         count={visibleRows.length === monthRows.length ? monthRows.length : `${visibleRows.length} of ${monthRows.length}`}
       >
