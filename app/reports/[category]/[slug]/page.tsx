@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
 import { ReportShell } from "@/components/reports/report-shell";
@@ -18,6 +19,18 @@ type PageProps = {
   params: Promise<{ category: string; slug: string }>;
   searchParams: Promise<Record<string, string | undefined>>;
 };
+
+// The browser tab names the report, in the same "Title · SSSVA Portal" form
+// the share-link preview uses. Auth runs first here too, so a valid slug and
+// a typo still look alike to someone who isn't signed in.
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+  const { category, slug } = await params;
+  const query = await searchParams;
+  await requireViewerForPath(reportScopePath(category, slug, query.month));
+  const definition = getReport(category, slug);
+
+  return definition ? { title: `${definition.title} · SSSVA Portal` } : {};
+}
 
 export default async function ReportPage({ params, searchParams }: PageProps) {
   // Auth always runs BEFORE the registry lookup, so an anonymous visitor
