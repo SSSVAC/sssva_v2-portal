@@ -21,9 +21,8 @@ type Props = {
 // the full Monthly Fixed Contributions sheet.
 const MONTHS_SHOWN = 12;
 
-// Carries billing addresses, so it is staff-only: it is deliberately not in
-// GUEST_SHAREABLE_REPORTS (lib/auth/guest-scope.ts), and the financial
-// category is closed to guests.
+// Carries billing addresses (no phones or emails). Share links may open it
+// because it is listed in GUEST_SHAREABLE_REPORTS (lib/auth/guest-scope.ts).
 async function loadMonthlyContributionsList({
   supabase,
   searchParams
