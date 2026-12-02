@@ -3165,7 +3165,8 @@ input[type="checkbox"] {
    footer are shown by the print block below and hidden everywhere else. */
 .print-letterhead,
 .print-meta,
-.print-period,
+.print-summary,
+.print-only,
 .print-footer {
   display: none;
 }
@@ -3600,25 +3601,112 @@ input[type="checkbox"] {
     display: none;
   }
 
-  .print-period {
+  /* --- Plain-language report furniture -----------------------------
+     .print-only / .screen-only swap wording between screen and paper (the
+     Monthly Report's numbered section titles). .screen-only, not .no-print,
+     for the screen half: the PNG export drops .no-print, and the title
+     would vanish from the image.
+     ------------------------------------------------------------------- */
+
+  span.print-only {
+    display: inline;
+  }
+
+  p.print-only,
+  div.print-only {
     display: block;
-    margin: 0 0 14px;
-    padding: 7px 12px;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
+  }
+
+  .screen-only {
+    display: none !important;
+  }
+
+  .print-section-note {
+    margin: 2px 0 8px;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-style: italic;
+  }
+
+  /* The summary box replaces the dashboard tiles on paper: four plain
+     sentences a reader can take in without knowing the accounts. */
+  [data-print-id="monthly-report"] .metric-grid,
+  [data-print-id="monthly-report"] .page-desc,
+  .section[data-tone] .section-count {
+    display: none !important;
+  }
+
+  .print-summary {
+    display: block;
+    margin: 0 0 20px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 6px;
+    overflow: hidden;
+    break-inside: avoid;
+  }
+
+  .print-summary-head {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border-strong);
     color: var(--text-secondary);
     background: #f6f3ee;
-    font-size: 12px;
-    letter-spacing: 0.02em;
-    text-align: center;
+    font-size: 12.5px;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
 
-  .print-period strong {
+  .print-summary-head strong {
     color: var(--text-strong);
-    font-size: 14px;
-    letter-spacing: 0.01em;
+    font-size: 15px;
+  }
+
+  .print-summary-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .print-summary-table th,
+  .print-summary-table td {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: baseline;
+  }
+
+  .print-summary-table tr:last-child th,
+  .print-summary-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  .print-summary-table th {
+    width: 32%;
+    border-left: 4px solid var(--tone);
+    color: var(--tone-ink);
+    font-size: 13px;
+    font-weight: 700;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-summary-table td {
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
+  .print-summary-table td.num {
+    width: 26%;
+    color: var(--tone-ink);
+    font-size: 15px;
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .print-summary-balance th,
+  .print-summary-balance td {
+    background: var(--tone-soft);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   /* --- Section tones ------------------------------------------------
@@ -3712,7 +3800,7 @@ input[type="checkbox"] {
      filter its children and the report would print as just its header. */
   body[data-print-scoped]
     :is(.stack, .section-group-body, .card-grid, .dashboard-grid):has([data-printing])
-    > *:not([data-printing]):not(:has([data-printing])):not(.print-period) {
+    > *:not([data-printing]):not(:has([data-printing])):not(.print-summary) {
     display: none !important;
   }
 

@@ -18,6 +18,20 @@ import {
 } from "@/lib/reports/constants";
 import type { Database } from "@/types/database";
 import { fetchBillPayments } from "@/lib/reports/bill-payments";
+import { isMonthKey } from "@/lib/auth/guest-scope";
+
+function monthEntry(key: string): DonationMonth {
+  const [year, month] = key.split("-").map(Number);
+  const label = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric" }).format(
+    new Date(year, month - 1, 1)
+  );
+  return { key, label };
+}
+
+function nextMonthStart(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+}
 
 type InvoiceRow = Database["public"]["Tables"]["zoho_invoices"]["Row"];
 type ExpenseRow = Database["public"]["Tables"]["zoho_expenses"]["Row"];
@@ -60,10 +74,22 @@ function categorizeIncomeItemName(itemName: string | null): MonthlyIncomeCategor
   return null;
 }
 
-async function loadMonthlyReport({ supabase, searchParams }: ReportLoaderContext): Promise<Props> {
-  const months = getLastNMonths(MONTHLY_REPORT_MONTHS_SHOWN);
+async function loadMonthlyReport({ supabase, searchParams, isGuest }: ReportLoaderContext): Promise<Props> {
+  // A guest only ever arrives on a share link pinned to one month (the page
+  // has already checked the month against the link), so their props hold
+  // that month and nothing else — the picker can't reveal other months
+  // because their rows never leave the server.
+  const guestMonth = isGuest && isMonthKey(searchParams.month) ? searchParams.month : null;
+  if (isGuest && !guestMonth) {
+    return { months: [], incomeRows: [], expenseRows: [], billRows: [] };
+  }
+
+  const months = guestMonth ? [monthEntry(guestMonth)] : getLastNMonths(MONTHLY_REPORT_MONTHS_SHOWN);
   const initialMonth = months.some((month) => month.key === searchParams.month) ? searchParams.month : undefined;
   const rangeStart = `${months[0].key}-01`;
+  // Staff see everything from the first month shown onward; a guest's range
+  // is closed at the end of their month.
+  const rangeEnd = guestMonth ? nextMonthStart(guestMonth) : "9999-12-31";
   const incomeItemNamePatterns = [DONATION_ITEM_NAME, ...ARCHANAI_ITEM_NAMES, ...ABHISHEGAM_ITEM_NAMES, ...OTHERS_ITEM_NAMES];
 
   const [{ data: incomeInvoices }, { data: expenses }, { data: bills }] = await Promise.all([
@@ -72,6 +98,7 @@ async function loadMonthlyReport({ supabase, searchParams }: ReportLoaderContext
       .select("date, total, item_name, customer_name")
       .is("archived_at", null)
       .gte("date", rangeStart)
+      .lt("date", rangeEnd)
       .or(incomeItemNamePatterns.map((name) => `item_name.ilike.%${name}%`).join(","))
       .returns<MonthlyIncomeInvoice[]>(),
     supabase
@@ -79,6 +106,7 @@ async function loadMonthlyReport({ supabase, searchParams }: ReportLoaderContext
       .select("id, description, account_name, date, total")
       .is("archived_at", null)
       .gte("date", rangeStart)
+      .lt("date", rangeEnd)
       .order("date", { ascending: false })
       .returns<MonthlyExpenseSource[]>(),
     supabase
@@ -86,6 +114,7 @@ async function loadMonthlyReport({ supabase, searchParams }: ReportLoaderContext
       .select("id, zoho_bill_id, bill_number, vendor_name, account_name, item_name, date, total, balance")
       .is("archived_at", null)
       .gte("date", rangeStart)
+      .lt("date", rangeEnd)
       .order("date", { ascending: false })
       .returns<MonthlyBillSource[]>()
   ]);

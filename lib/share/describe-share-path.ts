@@ -44,6 +44,18 @@ export async function describeSharePath(path: string): Promise<SharePreview | nu
     };
   }
 
+  // A month-scoped link names its month, so a group chat can tell apart
+  // the cards for November's and December's reports.
+  const monthReportMatch = /^\/reports\/([a-z]+)\/([a-z0-9-]+)\?month=(\d{4})-(\d{2})$/.exec(path);
+  if (monthReportMatch) {
+    const definition = getReport(monthReportMatch[1], monthReportMatch[2]);
+    if (!definition) return null;
+    const month = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(
+      new Date(Number(monthReportMatch[3]), Number(monthReportMatch[4]) - 1, 1)
+    );
+    return { title: `${definition.title} — ${month}`, description: definition.description };
+  }
+
   const reportMatch = /^\/reports\/([a-z]+)\/([a-z0-9-]+)$/.exec(path);
   if (reportMatch) {
     const definition = getReport(reportMatch[1], reportMatch[2]);

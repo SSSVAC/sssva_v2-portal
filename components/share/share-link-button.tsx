@@ -9,7 +9,25 @@ type ShareLinkButtonProps = {
   path: string;
   /** Used to name the pass so it's recognisable in the admin list. */
   title: string;
+  /**
+   * Pin the link to the month currently selected on the page (read from the
+   * URL's `?month=` when the dialog opens), so it opens that month only.
+   */
+  monthScoped?: boolean;
 };
+
+function currentMonthKey() {
+  if (typeof window === "undefined") return null;
+  const month = new URLSearchParams(window.location.search).get("month");
+  return month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null;
+}
+
+function monthLabel(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(
+    new Date(year, month - 1, 1)
+  );
+}
 
 function defaultExpiry() {
   const date = new Date();
@@ -25,13 +43,19 @@ function defaultExpiry() {
  * reports. It expires on the chosen date and can be revoked from Guest
  * access at any point.
  */
-export function ShareLinkButton({ path, title }: ShareLinkButtonProps) {
+export function ShareLinkButton({ path, title, monthScoped = false }: ShareLinkButtonProps) {
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [expiresOn, setExpiresOn] = useState(defaultExpiry);
   const [creating, setCreating] = useState(false);
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Captured when the dialog opens: the month picker can't change while the
+  // modal covers it, and the link must match what the admin was looking at.
+  const [month, setMonth] = useState<string | null>(null);
+
+  const scopePath = monthScoped && month ? `${path}?month=${month}` : path;
+  const shareTitle = monthScoped && month ? `${title} — ${monthLabel(month)}` : title;
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
@@ -40,7 +64,7 @@ export function ShareLinkButton({ path, title }: ShareLinkButtonProps) {
       const response = await fetch("/api/guest-passes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: `Share link — ${title}`, expiresOn, scopePath: path })
+        body: JSON.stringify({ label: `Share link — ${shareTitle}`, expiresOn, scopePath })
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(payload?.error ?? "Could not create the link");
@@ -65,6 +89,7 @@ export function ShareLinkButton({ path, title }: ShareLinkButtonProps) {
 
   function close() {
     setOpen(false);
+    setMonth(null);
     setLink(null);
     setCopied(false);
     setExpiresOn(defaultExpiry());
@@ -72,7 +97,21 @@ export function ShareLinkButton({ path, title }: ShareLinkButtonProps) {
 
   if (!open) {
     return (
-      <button type="button" className="btn btn-secondary" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        onClick={() => {
+          if (monthScoped) {
+            const selected = currentMonthKey();
+            if (!selected) {
+              showToast("Choose a month first, then share it.", "error");
+              return;
+            }
+            setMonth(selected);
+          }
+          setOpen(true);
+        }}
+      >
         <Share2 size={15} />
         Share
       </button>
@@ -82,10 +121,11 @@ export function ShareLinkButton({ path, title }: ShareLinkButtonProps) {
   return (
     <div className="modal-backdrop no-print" role="presentation" onClick={close}>
       <div className="modal-panel" onClick={(event) => event.stopPropagation()}>
-        <h3>Share this page</h3>
+        <h3>{monthScoped ? "Share this month" : "Share this page"}</h3>
         <p className="muted" style={{ marginBottom: 16 }}>
-          Anyone with the link can view <strong>{title}</strong> — and only this page — until it
-          expires. No sign-in needed, and nothing can be edited.
+          Anyone with the link can view <strong>{shareTitle}</strong> —{" "}
+          {monthScoped ? "and only that month" : "and only this page"} — until it expires. No
+          sign-in needed, and nothing can be edited.
         </p>
 
         {link ? (

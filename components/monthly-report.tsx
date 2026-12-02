@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatCurrency, formatDateOnly } from "@/lib/format";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { Section } from "@/components/ui/section";
@@ -67,6 +67,31 @@ function sumTotals<T extends { total: number }>(rows: T[]) {
   return rows.reduce((sum, row) => sum + row.total, 0);
 }
 
+/**
+ * A section title with a plainer, numbered wording for the printed copy,
+ * which goes to the whole group rather than to the people who keep the
+ * accounts. The screen keeps the short label staff already know.
+ */
+function SectionTitle({ screen, print }: { screen: string; print: string }) {
+  return (
+    <>
+      <span className="screen-only">{screen}</span>
+      <span className="print-only">{print}</span>
+    </>
+  );
+}
+
+/** One plain sentence under a section heading, on paper only. */
+function PrintNote({ children }: { children: ReactNode }) {
+  return <p className="print-only print-section-note">{children}</p>;
+}
+
+function longMonthLabel(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  if (!year || !month) return key;
+  return new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(new Date(year, month - 1, 1));
+}
+
 function buildDonorRowsForCategory(rows: MonthlyIncomeRow[], category: MonthlyIncomeCategory) {
   const byName = new Map<string, { total: number; dates: Set<string> }>();
 
@@ -101,6 +126,14 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
   const { showToast } = useToast();
 
   const selectedMonthLabel = months.find((month) => month.key === selectedMonth)?.label ?? selectedMonth;
+
+  // Keep the month in the address bar from the first render, not only after
+  // the picker changes, so the page's share link knows which month to pin.
+  useEffect(() => {
+    if (selectedMonth) setUrlParams({ month: selectedMonth });
+    // Only on mount; later changes go through handleMonthChange.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleMonthChange = (month: string) => {
     setSelectedMonth(month);
@@ -275,10 +308,42 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
         <span className="muted">{selectedMonthLabel}</span>
       </ReportToolbar>
 
-      {/* Paper-only: the month picker is screen furniture, so the printed
-          report (and any one section printed on its own) names its month here. */}
-      <div className="print-period" aria-hidden="true">
-        Report period: <strong>{selectedMonthLabel}</strong>
+      {/* Paper-only: the printed copy goes to the whole group, so it opens
+          with the month and four plain sentences instead of the dashboard
+          tiles. Kept when a single section is printed, so every page still
+          says which month it is (see the scoping rule in globals.css). */}
+      <div className="print-summary" aria-hidden="true">
+        <div className="print-summary-head">
+          Summary for <strong>{longMonthLabel(selectedMonth)}</strong>
+        </div>
+        <table className="print-summary-table">
+          <tbody>
+            <tr data-tone="income">
+              <th>Money received</th>
+              <td>Donations, Archanai, Abhishegam and other offerings</td>
+              <td className="num">{formatCurrency(totalReceived)}</td>
+            </tr>
+            <tr data-tone="expense">
+              <th>Money spent</th>
+              <td>
+                Expenses {formatCurrency(totalExpenses)} + bills {formatCurrency(totalBills)}
+              </td>
+              <td className="num">{formatCurrency(totalSpends)}</td>
+            </tr>
+            <tr data-tone={balance >= 0 ? "income" : "expense"} className="print-summary-balance">
+              <th>{balance >= 0 ? "Surplus this month" : "Shortfall this month"}</th>
+              <td>Money received minus money spent</td>
+              <td className="num">{formatCurrency(Math.abs(balance))}</td>
+            </tr>
+            <tr data-tone="bills">
+              <th>Bills still to be paid</th>
+              <td>
+                {formatCurrency(totalBillsPaid)} paid of {formatCurrency(totalBills)} billed
+              </td>
+              <td className="num">{formatCurrency(totalBillsDue)}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       {/* Received leads the row; Bills Due is the only figure that can be in
@@ -319,7 +384,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       <Section
         printId={sectionId("income")}
         tone="income"
-        title="Income"
+        title={<SectionTitle screen="Income" print="1. Money received, by type" />}
         actions={
           <ExportMenu
             onExportCsv={() =>
@@ -342,6 +407,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           />
         }
       >
+        <PrintNote>What the temple received this month, grouped by type of offering.</PrintNote>
         <div className="table-panel-scroll">
           <table className="data-table data-table-cards data-table-compact">
             <thead>
@@ -391,7 +457,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       <Section
         printId={sectionId("donations")}
         tone="detail"
-        title="Monthly Donations — Donor Detail"
+        title={<SectionTitle screen="Monthly Donations — Donor Detail" print="2. Monthly donations — who gave" />}
         count={donationDonorRows.length}
         actions={
           <ExportMenu
@@ -415,6 +481,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           />
         }
       >
+        <PrintNote>Each donor&apos;s monthly donation and the date it was received.</PrintNote>
         {donationDonorRows.length > 0 ? (
           <div className="table-panel-scroll">
             <table className="data-table data-table-cards data-table-compact">
@@ -456,7 +523,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       <Section
         printId={sectionId("others")}
         tone="detail"
-        title="Others — Detail"
+        title={<SectionTitle screen="Others — Detail" print="3. Other offerings — who gave" />}
         count={othersDonorRows.length}
         actions={
           <ExportMenu
@@ -480,6 +547,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           />
         }
       >
+        <PrintNote>Offerings outside the regular categories, by person.</PrintNote>
         {othersDonorRows.length > 0 ? (
           <div className="table-panel-scroll">
             <table className="data-table data-table-cards data-table-compact">
@@ -521,7 +589,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       <Section
         printId={sectionId("expenses")}
         tone="expense"
-        title="Expenses"
+        title={<SectionTitle screen="Expenses" print="4. Expenses paid" />}
         count={monthExpenseRows.length}
         actions={
           <ExportMenu
@@ -545,6 +613,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           />
         }
       >
+        <PrintNote>Day-to-day spending recorded this month.</PrintNote>
         {monthExpenseRows.length > 0 ? (
           <div className="table-panel-scroll">
             <table className="data-table data-table-cards data-table-compact">
@@ -588,7 +657,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       <Section
         printId={sectionId("bills")}
         tone="bills"
-        title="Bills"
+        title={<SectionTitle screen="Bills" print="5. Bills from suppliers" />}
         count={monthBillRows.length}
         actions={
           <ExportMenu
@@ -608,6 +677,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           />
         }
       >
+        <PrintNote>Supplier bills dated this month, what has been paid and what is still owed.</PrintNote>
         {monthBillRows.length > 0 ? (
           <BillsTable
             rows={monthBillRows}
