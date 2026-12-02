@@ -17,8 +17,15 @@ type SectionProps = {
    * the whole report.
    */
   printId?: string;
+  /**
+   * Colour band for the printed/PDF copy only (see the "Section tones" block
+   * in globals.css' print media). Screen rendering ignores it.
+   */
+  tone?: SectionTone;
   children: ReactNode;
 };
+
+export type SectionTone = "income" | "detail" | "expense" | "bills";
 
 // The one section primitive. A card whose header carries the title, a count
 // and the section's own controls, with the content directly beneath it, so
@@ -47,10 +54,11 @@ export function Section({
   actions,
   padded = false,
   printId,
+  tone,
   children
 }: SectionProps) {
   return (
-    <section className="section" data-print-id={printId}>
+    <section className="section" data-print-id={printId} data-tone={tone}>
       <div className="section-head">
         <details className="report-section">
           <summary className="report-section-summary">

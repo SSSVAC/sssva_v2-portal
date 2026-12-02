@@ -3165,6 +3165,7 @@ input[type="checkbox"] {
    footer are shown by the print block below and hidden everywhere else. */
 .print-letterhead,
 .print-meta,
+.print-period,
 .print-footer {
   display: none;
 }
@@ -3599,6 +3600,104 @@ input[type="checkbox"] {
     display: none;
   }
 
+  .print-period {
+    display: block;
+    margin: 0 0 14px;
+    padding: 7px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    color: var(--text-secondary);
+    background: #f6f3ee;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    text-align: center;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-period strong {
+    color: var(--text-strong);
+    font-size: 14px;
+    letter-spacing: 0.01em;
+  }
+
+  /* --- Section tones ------------------------------------------------
+     A section opted in with <Section tone> prints with a coloured heading
+     band, header row and total row, so a multi-part report (Monthly
+     Report) reads as clearly separated blocks. Print-only: on screen the
+     brand/semantic colour rules still apply. Inks are dark enough to stay
+     legible on a greyscale photocopy, and the soft fills vanish there.
+     ------------------------------------------------------------------- */
+
+  [data-tone="income"] {
+    --tone: #15803d;
+    --tone-ink: #14532d;
+    --tone-soft: #e8f5ec;
+  }
+
+  [data-tone="detail"] {
+    --tone: #1d4ed8;
+    --tone-ink: #1e3a8a;
+    --tone-soft: #e8eefb;
+  }
+
+  [data-tone="expense"] {
+    --tone: #b91c1c;
+    --tone-ink: #7f1d1d;
+    --tone-soft: #fbeaea;
+  }
+
+  [data-tone="bills"] {
+    --tone: #b45309;
+    --tone-ink: #78350f;
+    --tone-soft: #fdf1e3;
+  }
+
+  .section[data-tone] {
+    margin-top: 22px;
+  }
+
+  .section[data-tone] .section-head {
+    margin-bottom: 4px;
+    padding: 6px 10px;
+    border-bottom: 1.5px solid var(--tone);
+    border-left: 4px solid var(--tone);
+    background: var(--tone-soft);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .section[data-tone] .section-title,
+  .section[data-tone] .section-count {
+    color: var(--tone-ink);
+  }
+
+  .section[data-tone] .data-table th {
+    border-bottom-color: var(--tone);
+    color: var(--tone-ink);
+  }
+
+  .section[data-tone] .data-table th:first-child,
+  .section[data-tone] .data-table td:first-child {
+    padding-left: 10px;
+  }
+
+  .section[data-tone] .data-table tfoot td {
+    border-top-color: var(--tone);
+    color: var(--tone-ink);
+    background: var(--tone-soft) !important;
+  }
+
+  .metric-grid .metric-card[data-tone] {
+    border-top: 3px solid var(--tone) !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .metric-card[data-tone] .metric-head {
+    color: var(--tone-ink);
+  }
+
   /* --- Scoping to one section ---------------------------------------
      Hide, at every level that can hold a printable block, any child that
      is neither the element being printed nor an ancestor of it. Marking
@@ -3613,7 +3712,7 @@ input[type="checkbox"] {
      filter its children and the report would print as just its header. */
   body[data-print-scoped]
     :is(.stack, .section-group-body, .card-grid, .dashboard-grid):has([data-printing])
-    > *:not([data-printing]):not(:has([data-printing])) {
+    > *:not([data-printing]):not(:has([data-printing])):not(.print-period) {
     display: none !important;
   }
 
