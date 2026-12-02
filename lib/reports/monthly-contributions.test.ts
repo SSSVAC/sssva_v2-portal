@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildContributionListRows,
   buildMonthlyContributionRows,
   contributionStatus,
   contributionYearMonths,
@@ -188,5 +189,20 @@ describe("summariseMonth", () => {
 
     expect(february.partial.map((row) => row.memberName)).toEqual(["Anand"]);
     expect(february.collected).toBe(100);
+  });
+});
+
+describe("buildContributionListRows", () => {
+  it("lists only members who gave, with their address and per-month amounts", () => {
+    const customers = [
+      ...CUSTOMERS.slice(0, 2),
+      member({ zoho_customer_id: "c5", display_name: "Dev", billing_address: "12 Kalluri Salai" })
+    ];
+    const rows = buildContributionListRows(customers, INVOICES, MONTHS);
+
+    // Chandra (c3) gave nothing and Visitor is not a member.
+    expect(rows.map((row) => row.memberName)).toEqual(["Anand", "Bhuvana"]);
+    expect(rows[0].amounts["2026-03"]).toBe(200);
+    expect(rows[1].amounts["2026-01"]).toBe(500);
   });
 });

@@ -29,7 +29,12 @@ export function guestCanSeeReportCategory(category: string) {
  * the only thing standing between a guest and a service-role read, and a
  * report should not be able to open itself up from its own definition.
  */
-export const GUEST_SHAREABLE_REPORTS = ["financial/monthly-contributions"];
+export const GUEST_SHAREABLE_REPORTS = [
+  "financial/monthly-contributions",
+  // Carries each contributor's billing address, a deliberate decision: the
+  // list is meant to be passed around, and it has no phone numbers or emails.
+  "financial/monthly-contributions-list"
+];
 
 /**
  * Reports that may be shared one month at a time, as "category/slug".

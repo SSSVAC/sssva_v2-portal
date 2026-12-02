@@ -211,3 +211,39 @@ export function summariseMonth(
 
   return summary;
 }
+
+/** One line of the single-month contribution list: who, where, how much. */
+export type ContributionListRow = {
+  id: string;
+  memberName: string;
+  address: string | null;
+  /** Amount per month key; only months with something recorded. */
+  amounts: Record<string, number>;
+};
+
+/**
+ * Members who gave anything in the window, with their address — the compact
+ * list behind the mobile-friendly Monthly Contributions List. Same id-first
+ * bucketing as the dues sheet, so both agree on the money.
+ */
+export function buildContributionListRows(
+  customers: ReportCustomer[],
+  invoices: ContributionInvoice[],
+  months: ContributionMonth[]
+): ContributionListRow[] {
+  const { byId, byName } = bucketAmountsByMonth(invoices, new Set(months.map((month) => month.key)));
+
+  return customers
+    .filter((customer) => customer.is_member)
+    .map((customer) => ({
+      id: customer.zoho_customer_id,
+      memberName: customer.display_name,
+      address: customer.billing_address,
+      amounts:
+        byId.get(customer.zoho_customer_id) ??
+        byName.get(customer.display_name.trim().toLowerCase()) ??
+        {}
+    }))
+    .filter((row) => Object.values(row.amounts).some((amount) => amount > 0))
+    .sort((a, b) => a.memberName.localeCompare(b.memberName));
+}

@@ -16,10 +16,11 @@ describe("what a guest may open", () => {
     expect(guestCanSeeReport("financial", "monthly-donors")).toBe(false);
   });
 
-  it("opens the one financial report that withholds contact details", () => {
-    // Its loader drops phone and area for a guest — see
+  it("opens the financial reports cleared for share links", () => {
+    // Monthly Contributions drops phone and area for a guest — see
     // lib/reports/definitions/financial/monthly-contributions.ts.
     expect(guestCanSeeReport("financial", "monthly-contributions")).toBe(true);
+    expect(guestCanSeeReport("financial", "monthly-contributions-list")).toBe(true);
   });
 
   it("still opens the categories that were always open", () => {
