@@ -275,31 +275,37 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
         <span className="muted">{selectedMonthLabel}</span>
       </ReportToolbar>
 
+      {/* Paper-only: the month picker is screen furniture, so the printed
+          report (and any one section printed on its own) names its month here. */}
+      <div className="print-period" aria-hidden="true">
+        Report period: <strong>{selectedMonthLabel}</strong>
+      </div>
+
       {/* Received leads the row; Bills Due is the only figure that can be in
           a bad state, so it is the only tile that ever takes a colour. */}
       <div className="metric-grid" aria-label="Monthly report summary">
-        <article className="metric-card" data-emphasis="lead">
+        <article className="metric-card" data-emphasis="lead" data-tone="income">
           <div className="metric-head">
             <span>Total Received</span>
           </div>
           <div className="metric-value">{formatCurrency(totalReceived)}</div>
           <div className="metric-sub">Donations, Archanai, Abhishegam &amp; Others</div>
         </article>
-        <article className="metric-card">
+        <article className="metric-card" data-tone="expense">
           <div className="metric-head">
             <span>Total Spends</span>
           </div>
           <div className="metric-value">{formatCurrency(totalSpends)}</div>
           <div className="metric-sub">Expenses + Bills</div>
         </article>
-        <article className="metric-card">
+        <article className="metric-card" data-tone="detail">
           <div className="metric-head">
             <span>Balance</span>
           </div>
           <div className="metric-value">{formatCurrency(balance)}</div>
           <div className="metric-sub">Received minus spends</div>
         </article>
-        <article className="metric-card" data-state={totalBillsDue > 0 ? "critical" : "positive"}>
+        <article className="metric-card" data-tone="bills" data-state={totalBillsDue > 0 ? "critical" : "positive"}>
           <div className="metric-head">
             <span>Bills Due</span>
           </div>
@@ -312,6 +318,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
 
       <Section
         printId={sectionId("income")}
+        tone="income"
         title="Income"
         actions={
           <ExportMenu
@@ -383,6 +390,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
 
       <Section
         printId={sectionId("donations")}
+        tone="detail"
         title="Monthly Donations — Donor Detail"
         count={donationDonorRows.length}
         actions={
@@ -447,6 +455,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
 
       <Section
         printId={sectionId("others")}
+        tone="detail"
         title="Others — Detail"
         count={othersDonorRows.length}
         actions={
@@ -511,6 +520,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
 
       <Section
         printId={sectionId("expenses")}
+        tone="expense"
         title="Expenses"
         count={monthExpenseRows.length}
         actions={
@@ -577,6 +587,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
 
       <Section
         printId={sectionId("bills")}
+        tone="bills"
         title="Bills"
         count={monthBillRows.length}
         actions={
