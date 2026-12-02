@@ -31,6 +31,52 @@ export function guestCanSeeReportCategory(category: string) {
  */
 export const GUEST_SHAREABLE_REPORTS = ["financial/monthly-contributions"];
 
+/**
+ * Reports that may be shared one month at a time, as "category/slug".
+ *
+ * Unlike the lists above these are never open to a guest as a whole page:
+ * only a share link pinned to `?month=YYYY-MM` opens one, and only for that
+ * month. The loader withholds every other month from a guest's props (see
+ * lib/reports/definitions/financial/monthly-report.ts), so the month picker
+ * can't reveal more than the link was made for. Monthly Report carries donor
+ * and vendor names but no emails, phone numbers or addresses.
+ */
+export const GUEST_MONTH_SHAREABLE_REPORTS = ["financial/monthly-report"];
+
+const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export function isMonthKey(value: string | undefined | null): value is string {
+  return typeof value === "string" && MONTH_KEY.test(value);
+}
+
+export function isMonthScopedReport(category: string, slug: string) {
+  return GUEST_MONTH_SHAREABLE_REPORTS.includes(`${category}/${slug}`);
+}
+
+/**
+ * The path a report page checks a guest's scope against. For a month-scoped
+ * report it carries the month, so a link to November doesn't open October;
+ * every other report is matched on its bare path as before.
+ */
+export function reportScopePath(category: string, slug: string, month?: string | null) {
+  const path = `/reports/${category}/${slug}`;
+  return isMonthScopedReport(category, slug) && isMonthKey(month) ? `${path}?month=${month}` : path;
+}
+
+/**
+ * Whether a guest may open a month-scoped report: only with a share link
+ * pinned to exactly this month. An unscoped guest code never opens one.
+ */
+export function guestCanSeeMonthReport(
+  scopePath: string | null,
+  category: string,
+  slug: string,
+  month: string | undefined
+) {
+  if (!scopePath || !isMonthScopedReport(category, slug) || !isMonthKey(month)) return false;
+  return scopePath === reportScopePath(category, slug, month);
+}
+
 /** Whether a guest may open one report. */
 export function guestCanSeeReport(category: string, slug: string) {
   if (guestCanSeeReportCategory(category)) return true;
@@ -68,8 +114,14 @@ export function guestLandingPath(scopePath: string | null) {
 const SHAREABLE_PATH = /^\/(functions(\/[a-z0-9-]+)?|reports\/(silai|events)(\/[a-z0-9-]+)?)$/;
 const REPORT_PATH = /^\/reports\/([a-z0-9-]+)\/([a-z0-9-]+)$/;
 
+const MONTH_REPORT_PATH = /^\/reports\/([a-z0-9-]+)\/([a-z0-9-]+)\?month=(\d{4}-(?:0[1-9]|1[0-2]))$/;
+
 export function isShareablePath(path: string) {
   if (SHAREABLE_PATH.test(path)) return true;
+
+  // A report shared one month at a time — only with its month attached.
+  const monthReport = MONTH_REPORT_PATH.exec(path);
+  if (monthReport) return isMonthScopedReport(monthReport[1], monthReport[2]);
 
   // A report outside those categories that has opted into sharing.
   const report = REPORT_PATH.exec(path);

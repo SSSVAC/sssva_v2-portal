@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { guestCanSeeReport, guestCanSeeReportCategory, guestCanAccessPath, isShareablePath } from "./guest-scope";
+import {
+  guestCanSeeMonthReport,
+  guestCanSeeReport,
+  guestCanSeeReportCategory,
+  guestCanAccessPath,
+  isShareablePath,
+  reportScopePath
+} from "./guest-scope";
 
 describe("what a guest may open", () => {
   it("keeps financial reports closed by default", () => {
@@ -53,5 +60,45 @@ describe("guestCanAccessPath", () => {
     expect(guestCanAccessPath(pass, pass)).toBe(true);
     expect(guestCanAccessPath(pass, "/reports/financial/monthly-report")).toBe(false);
     expect(guestCanAccessPath(pass, "/records")).toBe(false);
+  });
+});
+
+describe("month-scoped share links", () => {
+  const november = "/reports/financial/monthly-report?month=2026-11";
+
+  it("shares the Monthly Report only with a month attached", () => {
+    expect(isShareablePath(november)).toBe(true);
+    expect(isShareablePath("/reports/financial/monthly-report")).toBe(false);
+  });
+
+  it("refuses malformed months and other reports", () => {
+    expect(isShareablePath("/reports/financial/monthly-report?month=2026-13")).toBe(false);
+    expect(isShareablePath("/reports/financial/monthly-report?month=2026-1")).toBe(false);
+    expect(isShareablePath("/reports/financial/monthly-report?month=2026-11&x=1")).toBe(false);
+    expect(isShareablePath("/reports/financial/monthly-donors?month=2026-11")).toBe(false);
+    expect(isShareablePath("/reports/silai/silai-fund?month=2026-11")).toBe(false);
+  });
+
+  it("checks the page against its path with the month", () => {
+    expect(reportScopePath("financial", "monthly-report", "2026-11")).toBe(november);
+    expect(reportScopePath("financial", "monthly-report", undefined)).toBe("/reports/financial/monthly-report");
+    expect(reportScopePath("financial", "monthly-report", "../x")).toBe("/reports/financial/monthly-report");
+    // Other reports ignore the month, so their links keep matching.
+    expect(reportScopePath("silai", "silai-fund", "2026-11")).toBe("/reports/silai/silai-fund");
+  });
+
+  it("opens only the linked month, and never for an unscoped guest code", () => {
+    expect(guestCanSeeMonthReport(november, "financial", "monthly-report", "2026-11")).toBe(true);
+    expect(guestCanSeeMonthReport(november, "financial", "monthly-report", "2026-10")).toBe(false);
+    expect(guestCanSeeMonthReport(november, "financial", "monthly-report", undefined)).toBe(false);
+    expect(guestCanSeeMonthReport(null, "financial", "monthly-report", "2026-11")).toBe(false);
+    expect(guestCanSeeMonthReport("/reports/silai/silai-fund", "financial", "monthly-report", "2026-11")).toBe(
+      false
+    );
+  });
+
+  it("keeps the whole report closed to guests", () => {
+    expect(guestCanSeeReport("financial", "monthly-report")).toBe(false);
+    expect(guestCanAccessPath(november, "/reports/financial/monthly-report?month=2026-10")).toBe(false);
   });
 });

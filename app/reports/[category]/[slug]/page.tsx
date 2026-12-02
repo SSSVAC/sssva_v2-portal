@@ -4,7 +4,12 @@ import { ReportShell } from "@/components/reports/report-shell";
 import { CATEGORY_META, getReport, REPORT_REGISTRY } from "@/lib/reports/registry";
 import { requireViewerForPath, viewerChrome } from "@/lib/auth/viewer";
 import { ShareLinkButton } from "@/components/share/share-link-button";
-import { guestCanSeeReport } from "@/lib/auth/guest-scope";
+import {
+  guestCanSeeMonthReport,
+  guestCanSeeReport,
+  isMonthScopedReport,
+  reportScopePath
+} from "@/lib/auth/guest-scope";
 import type { ReportCategory } from "@/lib/reports/types";
 
 export const dynamic = "force-dynamic";
@@ -18,16 +23,26 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
   // Auth always runs BEFORE the registry lookup, so an anonymous visitor
   // gets the same redirect for a valid slug and a typo. Don't reorder this.
   const { category, slug } = await params;
-  const viewer = await requireViewerForPath(`/reports/${category}/${slug}`);
+  const query = await searchParams;
+  // A month-scoped report is checked against its path WITH the month, so a
+  // link made for one month redirects back to it from any other month.
+  const viewer = await requireViewerForPath(reportScopePath(category, slug, query.month));
   const definition = getReport(category, slug);
   if (!definition) notFound();
-  if (viewer.kind === "guest" && !guestCanSeeReport(category, slug)) notFound();
+  if (
+    viewer.kind === "guest" &&
+    !guestCanSeeReport(category, slug) &&
+    !guestCanSeeMonthReport(viewer.scopePath, category, slug, query.month)
+  ) {
+    notFound();
+  }
 
   const data = await definition.loader({
     supabase: viewer.supabase,
-    searchParams: await searchParams,
+    searchParams: query,
     isGuest: viewer.kind === "guest"
   });
+  const monthScoped = isMonthScopedReport(category, slug);
   const Component = definition.Component;
 
   return (
@@ -45,8 +60,12 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
         title={definition.title}
         description={definition.description}
         actions={
-          viewer.isAdmin && guestCanSeeReport(category, slug) ? (
-            <ShareLinkButton path={`/reports/${category}/${slug}`} title={definition.title} />
+          viewer.isAdmin && (guestCanSeeReport(category, slug) || monthScoped) ? (
+            <ShareLinkButton
+              path={`/reports/${category}/${slug}`}
+              title={definition.title}
+              monthScoped={monthScoped}
+            />
           ) : undefined
         }
       >
