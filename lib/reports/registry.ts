@@ -2,6 +2,7 @@ import type { ReportCategory, ReportDefinition } from "./types";
 import { monthlyReport } from "./definitions/financial/monthly-report";
 import { memberMonthlyDonation } from "./definitions/financial/member-monthly-donation";
 import { monthlyContributions } from "./definitions/financial/monthly-contributions";
+import { monthlyContributionsList } from "./definitions/financial/monthly-contributions-list";
 import { monthlyDonors } from "./definitions/financial/monthly-donors";
 import { registration } from "./definitions/financial/registration";
 import { silaiContributions } from "./definitions/silai/silai-contributions";
@@ -16,6 +17,7 @@ import { ugadi, varushabishegam, marghazhiPoojai, mandalaPoojai, kandaSashtiVizh
 export const REPORT_REGISTRY: ReportDefinition[] = [
   monthlyReport,
   monthlyContributions,
+  monthlyContributionsList,
   memberMonthlyDonation,
   monthlyDonors,
   registration,

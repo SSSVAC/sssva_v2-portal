@@ -3808,3 +3808,52 @@ input[type="checkbox"] {
     margin-top: 0;
   }
 }
+
+/* Monthly Contributions List: one name/address block + amount per line, the
+   same on every screen width so it reads cleanly on a phone. */
+.contribution-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.contribution-list-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.contribution-list-item:last-child {
+  border-bottom: 0;
+}
+
+.contribution-list-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.contribution-list-name {
+  font-weight: 600;
+}
+
+.contribution-list-address {
+  color: var(--text-muted);
+  font-size: 0.85em;
+  word-break: break-word;
+}
+
+.contribution-list-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.contribution-list-total {
+  background: var(--surface-2);
+  font-weight: 650;
+}
