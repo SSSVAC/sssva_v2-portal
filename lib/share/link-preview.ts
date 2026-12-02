@@ -65,7 +65,7 @@ export function previewDocument(preview: SharePreview, url: string) {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>${title} · ${SITE_NAME}</title>
+<title>${title} - ${SITE_NAME}</title>
 <meta name="description" content="${description}">
 <meta property="og:site_name" content="${SITE_NAME}">
 <meta property="og:type" content="website">
