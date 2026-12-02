@@ -25,6 +25,7 @@ type Props = {
   initialMonth?: string;
 };
 
+const REPORT_TITLE = "Monthly Contributions List";
 const PRINT_TARGET = "monthly-contributions-list";
 
 // Plain rows, not a table: on a phone each contribution is one name/address
@@ -34,12 +35,15 @@ export function MonthlyContributionsList({ months, rows, initialMonth }: Props) 
   const [month, setMonth] = useState(initialMonth ?? months[months.length - 1]?.key ?? "");
   const [search, setSearch] = useState("");
 
-  // Keep the month in the address bar so the page can be bookmarked.
-  useEffect(() => {
-    if (month) setUrlParams({ month });
-  }, [month, setUrlParams]);
-
   const monthLabel = months.find((option) => option.key === month)?.label ?? month;
+
+  // Keep the month in the address bar so the page can be bookmarked, and in
+  // the tab title, which the server only sets when the URL already has a month.
+  useEffect(() => {
+    if (!month) return;
+    setUrlParams({ month });
+    document.title = `${REPORT_TITLE} (${monthLabel}) - SSSVA Portal`;
+  }, [month, monthLabel, setUrlParams]);
 
   const monthRows = useMemo(
     () =>
