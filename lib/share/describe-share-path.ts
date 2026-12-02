@@ -50,10 +50,10 @@ export async function describeSharePath(path: string): Promise<SharePreview | nu
   if (monthReportMatch) {
     const definition = getReport(monthReportMatch[1], monthReportMatch[2]);
     if (!definition) return null;
-    const month = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(
+    const month = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric" }).format(
       new Date(Number(monthReportMatch[3]), Number(monthReportMatch[4]) - 1, 1)
     );
-    return { title: `${definition.title} — ${month}`, description: definition.description };
+    return { title: `${definition.title} (${month})`, description: definition.description };
   }
 
   const reportMatch = /^\/reports\/([a-z]+)\/([a-z0-9-]+)$/.exec(path);

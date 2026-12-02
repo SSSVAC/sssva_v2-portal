@@ -47,7 +47,7 @@ describe("preview document", () => {
     expect(html).toContain('<meta property="og:title" content="Silai Fund Report">');
     expect(html).toContain('<meta property="og:site_name" content="SSSVA Portal">');
     expect(html).toContain(`<meta property="og:url" content="${url}">`);
-    expect(html).toContain("<title>Silai Fund Report · SSSVA Portal</title>");
+    expect(html).toContain("<title>Silai Fund Report - SSSVA Portal</title>");
   });
 
   // Report titles are edited in the app and function titles come from the
