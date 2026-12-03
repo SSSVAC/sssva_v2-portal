@@ -76,6 +76,8 @@ Zoho's list endpoints omit some fields the app needs (invoice `item_name`, `subj
 
 If you add a new field that needs this treatment, follow the same shape: a `load...` map function, a call-site check for "missing", a narrow patch merge, and only cache "already have it" (not "already tried").
 
+`item_description` (the first line item's description) follows this shape but is fetched only for invoices from the catch-all customers in `GENERAL_CUSTOMER_NAMES` ("General"), so it costs a handful of detail calls rather than one per invoice. Event reports use it to list each General invoice as its own row with a note saying what the amount was, instead of summing them into one "General" line. The column arrives with `supabase/update-invoice-description.sql`; until that runs, the sync upsert and the event-report query both retry without it, so nothing breaks before the SQL is applied.
+
 ### Bill payments
 
 `zoho_bill_payments` holds one row per payment applied to one bill. A single vendor payment can be split across several bills, which Zoho returns as one entry per bill sharing a `payment_id` but with distinct `bill_payment_id`s — so the stable key is that per-bill application (`payment_key`), not the payment.

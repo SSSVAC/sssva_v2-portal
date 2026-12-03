@@ -93,18 +93,19 @@ export async function runZohoBooksSync(options: ZohoSyncOptions = DEFAULT_SYNC_O
     // rate limits. Only brand-new customers/invoices/bills pay for a detail
     // lookup; bills still missing account_name or item_name from a prior
     // sync keep getting retried until Zoho's line items backfill them.
-    const [existingCustomers, existingItemNames, existingSubjects, existingBillDetails] = await Promise.all([
+    const [existingCustomers, existingItemNames, existingSubjects, existingBillDetails, existingDescriptions] = await Promise.all([
       resolvedOptions.customers ? loadExistingCustomers(supabase) : Promise.resolve(new Map<string, ExistingCustomerState>()),
       resolvedOptions.invoices ? loadExistingInvoiceItemNames(supabase) : Promise.resolve(new Map<string, string | null>()),
       resolvedOptions.invoices ? loadExistingInvoiceSubjects(supabase) : Promise.resolve(new Map<string, string>()),
-      resolvedOptions.bills ? loadExistingBillDetails(supabase) : Promise.resolve(new Map<string, BillDetail>())
+      resolvedOptions.bills ? loadExistingBillDetails(supabase) : Promise.resolve(new Map<string, BillDetail>()),
+      resolvedOptions.invoices ? loadExistingInvoiceDescriptions(supabase) : Promise.resolve(new Map<string, string>())
     ]);
 
     const [customers, invoices, expenses, bills] = await Promise.all([
       resolvedOptions.customers
         ? fetchZohoCustomers(accessToken, undefined, toDetailCallState(existingCustomers))
         : Promise.resolve([]),
-      resolvedOptions.invoices ? fetchZohoInvoices(accessToken, existingItemNames, existingSubjects) : Promise.resolve([]),
+      resolvedOptions.invoices ? fetchZohoInvoices(accessToken, existingItemNames, existingSubjects, existingDescriptions) : Promise.resolve([]),
       resolvedOptions.expenses ? fetchZohoExpenses(accessToken) : Promise.resolve([]),
       resolvedOptions.bills ? fetchZohoBills(accessToken, existingBillDetails) : Promise.resolve([])
     ]);
@@ -197,7 +198,22 @@ export async function runZohoBooksSync(options: ZohoSyncOptions = DEFAULT_SYNC_O
         .from("zoho_invoices")
         .upsert(mappedInvoices, { onConflict: "zoho_invoice_id" });
 
-      if (error) throw error;
+      if (error) {
+        // item_description arrives with supabase/update-invoice-description.sql;
+        // until that has been run, sync everything else without it.
+        if (!isMissingColumnError(error, "item_description")) throw error;
+        console.warn("[zoho][upsertInvoices] item_description column missing; run update-invoice-description.sql");
+        const fallbackInvoices = mappedInvoices.map((invoice) => {
+          const rest = { ...invoice };
+          delete rest.item_description;
+          return rest;
+        });
+        const { error: fallbackError } = await supabase
+          .from("zoho_invoices")
+          .upsert(fallbackInvoices, { onConflict: "zoho_invoice_id" });
+
+        if (fallbackError) throw fallbackError;
+      }
     }
 
     if (mappedExpenses.length > 0) {
@@ -623,6 +639,30 @@ async function loadExistingInvoiceSubjects(supabase: ReturnType<typeof createAdm
   return map;
 }
 
+// Only invoices that already have a description are cached, so a "General"
+// invoice keeps getting its detail fetched until one is captured. An error
+// (the column not added yet) yields an empty map, which only costs detail
+// calls for General invoices.
+async function loadExistingInvoiceDescriptions(supabase: ReturnType<typeof createAdminClient>) {
+  const map = new Map<string, string>();
+  const { data, error } = await supabase
+    .from("zoho_invoices")
+    .select("zoho_invoice_id, item_description")
+    .not("item_description", "is", null);
+
+  if (error || !data) {
+    return map;
+  }
+
+  for (const row of data) {
+    if (row.item_description) {
+      map.set(row.zoho_invoice_id, row.item_description);
+    }
+  }
+
+  return map;
+}
+
 // Only bills that already have both fields populated are cached; anything
 // still missing either one is retried on the next sync so it eventually
 // gets backfilled once Zoho returns line items for it.
@@ -667,6 +707,11 @@ function getMissingZohoCustomerColumns(error: unknown) {
     const escapedColumn = column.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`\\b${escapedColumn}\\b`, "i").test(message) && /does not exist|schema cache/i.test(message);
   });
+}
+
+export function isMissingColumnError(error: unknown, column: string) {
+  const message = getErrorMessage(error);
+  return new RegExp(`\\b${column}\\b`, "i").test(message) && /does not exist|schema cache/i.test(message);
 }
 
 function getErrorMessage(error: unknown) {

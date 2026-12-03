@@ -1490,6 +1490,15 @@ input[type="checkbox"] {
   color: var(--text-muted);
 }
 
+/* What a "General" (no named donor) amount was for, under the name. */
+.donor-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
 /* ---------------------------------------------------------------------
    Month grid — twelve columns of one member's year (Monthly Fixed
    Contributions). The cells are read as a row of states, not as figures to

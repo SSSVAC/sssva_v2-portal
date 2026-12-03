@@ -2,6 +2,7 @@ import type { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import type { EventBillRow, EventContributionRow, EventExpenseRow } from "@/components/event-fund-report";
 import { fetchBillPayments, type BillPaymentRow } from "@/lib/reports/bill-payments";
+import { isGeneralCustomerName } from "@/lib/reports/constants";
 
 type CustomerRow = Database["public"]["Tables"]["zoho_customers"]["Row"];
 
@@ -15,6 +16,10 @@ export type EventFundInvoice = {
   customer_name: string | null;
   date: string | null;
   total: number;
+  invoice_number?: string | null;
+  item_name?: string | null;
+  /** First line item's description; synced for "General" invoices only. */
+  item_description?: string | null;
 };
 
 export type EventFundExpense = {
@@ -37,6 +42,29 @@ export type EventFundBill = {
 
 function yearOf(date: string | null) {
   return date ? date.slice(0, 4) : "Unknown";
+}
+
+/**
+ * What a "General" invoice was for, from its line-item description. Zoho
+ * descriptions often repeat the item ("Mandala Pooja - 11 families, ..."),
+ * so a leading "<item name> - " is dropped. Falls back to the receipt
+ * number when there is no description.
+ */
+export function generalInvoiceNote(invoice: EventFundInvoice): string | null {
+  let text = invoice.item_description?.trim() ?? "";
+  const itemName = invoice.item_name?.trim();
+  if (text && itemName && text.toLowerCase().startsWith(itemName.toLowerCase())) {
+    const rest = text.slice(itemName.length).replace(/^\s*[-–—:]\s*/, "");
+    if (rest) text = rest;
+  }
+  if (text) return text.charAt(0).toUpperCase() + text.slice(1);
+  return invoice.invoice_number ? `Receipt ${invoice.invoice_number}` : null;
+}
+
+function isGeneralInvoice(invoice: EventFundInvoice, customerById: Map<string, EventFundCustomer>) {
+  if (isGeneralCustomerName(invoice.customer_name)) return true;
+  const customer = invoice.customer_id ? customerById.get(invoice.customer_id) : undefined;
+  return isGeneralCustomerName(customer?.display_name);
 }
 
 // One row per (customer, year) — multiple contribution invoices from the
@@ -70,8 +98,28 @@ export function buildEventContributionRows(
     const nameById = new Map<string, string>();
     const totalsByName = new Map<string, number>();
 
+    const seenCustomerIds = new Set<string>();
+
     yearInvoices.forEach((invoice) => {
       const amount = Number(invoice.total ?? 0);
+
+      // "General" is not one donor but pooled collections, so each of its
+      // invoices is its own row, labelled with what the amount was.
+      if (isGeneralInvoice(invoice, customerById)) {
+        const customer = invoice.customer_id ? customerById.get(invoice.customer_id) : undefined;
+        if (customer) seenCustomerIds.add(customer.zoho_customer_id);
+        rows.push({
+          year,
+          donorName: invoice.customer_name ?? customer?.display_name ?? "General",
+          note: generalInvoiceNote(invoice),
+          phone: null,
+          address: null,
+          group: customer?.customer_group ?? null,
+          isMember: false,
+          total: amount
+        });
+        return;
+      }
 
       if (invoice.customer_id) {
         totalsById.set(invoice.customer_id, (totalsById.get(invoice.customer_id) ?? 0) + amount);
@@ -83,8 +131,6 @@ export function buildEventContributionRows(
         totalsByName.set(key, (totalsByName.get(key) ?? 0) + amount);
       }
     });
-
-    const seenCustomerIds = new Set<string>();
 
     totalsById.forEach((total, customerId) => {
       const customer = customerById.get(customerId);
@@ -174,13 +220,12 @@ export async function fetchEventFundReportData(
   supabase: Awaited<ReturnType<typeof createClient>>,
   config: { incomeItemNames: string[]; expenseAccountNames: string[] }
 ): Promise<EventFundReportData> {
-  const [{ data: invoices }, { data: expenses }, { data: bills }, { data: customers }] = await Promise.all([
-    supabase
-      .from("zoho_invoices")
-      .select("customer_id, customer_name, date, total")
-      .is("archived_at", null)
-      .or(config.incomeItemNames.map((name) => `item_name.ilike.%${name}%`).join(","))
-      .returns<EventFundInvoice[]>(),
+  const invoiceFilter = config.incomeItemNames.map((name) => `item_name.ilike.%${name}%`).join(",");
+  const fetchInvoices = (columns: string) =>
+    supabase.from("zoho_invoices").select(columns).is("archived_at", null).or(invoiceFilter).returns<EventFundInvoice[]>();
+
+  const [invoiceResult, { data: expenses }, { data: bills }, { data: customers }] = await Promise.all([
+    fetchInvoices("customer_id, customer_name, date, total, invoice_number, item_name, item_description"),
     supabase
       .from("zoho_expenses")
       .select("id, description, date, total")
@@ -201,6 +246,12 @@ export async function fetchEventFundReportData(
       .is("archived_at", null)
       .returns<EventFundCustomer[]>()
   ]);
+
+  // item_description comes with supabase/update-invoice-description.sql;
+  // until that has been run, fall back to the columns that already exist.
+  const invoices = invoiceResult.error
+    ? (await fetchInvoices("customer_id, customer_name, date, total, invoice_number, item_name")).data
+    : invoiceResult.data;
 
   const paymentsByBill = await fetchBillPayments(
     supabase,

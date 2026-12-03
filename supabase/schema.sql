@@ -44,6 +44,12 @@ add column if not exists item_name text;
 alter table public.zoho_invoices
 add column if not exists subject text;
 
+-- The first line item's description, kept only for invoices from the
+-- catch-all "General" customer (GENERAL_CUSTOMER_NAMES), where it says
+-- what each amount was — event reports list those invoices one by one.
+alter table public.zoho_invoices
+add column if not exists item_description text;
+
 alter table public.zoho_customers
 add column if not exists is_member boolean not null default false;
 

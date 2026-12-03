@@ -7,6 +7,16 @@
 // installation fund. Matched case-insensitively/contains, since Zoho line
 // item text may carry extra whitespace or minor variation, and Zoho has
 // recorded these contributions under two different item names.
+// Zoho customers that stand for "no named donor" (pooled or walk-in
+// collections). Event reports list their invoices one by one, with the
+// line-item description saying what each amount was, instead of one total.
+export const GENERAL_CUSTOMER_NAMES = ["General"];
+
+export function isGeneralCustomerName(name: string | null | undefined) {
+  const normalized = name?.trim().toLowerCase();
+  return Boolean(normalized) && GENERAL_CUSTOMER_NAMES.some((general) => general.toLowerCase() === normalized);
+}
+
 export const FUND_ITEM_NAMES = ["சிலை வைப்பதற்கான நிதி", "Murugar & Iyyapan Statue Funds"];
 export const FUND_MINIMUM_AMOUNT = 3000;
 

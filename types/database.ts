@@ -62,6 +62,7 @@ export type Database = {
           currency_code: string | null;
           item_name: string | null;
           subject: string | null;
+          item_description: string | null;
           archived_at: string | null;
           raw: Json;
           synced_at: string;
@@ -82,6 +83,7 @@ export type Database = {
           currency_code?: string | null;
           item_name?: string | null;
           subject?: string | null;
+          item_description?: string | null;
           archived_at?: string | null;
           raw?: Json;
           synced_at?: string;
