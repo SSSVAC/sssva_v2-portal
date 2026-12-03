@@ -367,7 +367,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
               <th>Bills still to be paid</th>
               <td>
                 {totalBills === 0
-                  ? "No supplier bills this month"
+                  ? "No bills this month"
                   : `${formatCurrency(totalBillsPaid)} paid of ${formatCurrency(totalBills)} billed`}
               </td>
               <td className="num">{formatCurrency(totalBillsDue)}</td>
@@ -619,7 +619,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       <Section
         printId={sectionId("expenses")}
         tone="expense"
-        title={<SectionTitle screen="Expenses" print="4. Expenses paid" />}
+        title={<SectionTitle screen="Expenses" print="3. Expenses paid" />}
         count={monthExpenseRows.length}
         actions={
           <ExportMenu
@@ -690,7 +690,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       <Section
         printId={sectionId("bills")}
         tone="bills"
-        title={<SectionTitle screen="Bills" print="5. Bills from suppliers" />}
+        title={<SectionTitle screen="Bills" print="4. Bills" />}
         count={monthBillRows.length}
         actions={
           <ExportMenu
@@ -721,7 +721,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           />
         ) : (
           <div className="empty-state">
-            <p>No supplier bills this month.</p>
+            <p>No bills this month.</p>
           </div>
         )}
       </Section>
