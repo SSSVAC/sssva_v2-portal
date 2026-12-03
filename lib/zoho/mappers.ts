@@ -66,6 +66,9 @@ export function mapZohoInvoice(raw: Record<string, unknown>): InvoiceInsert {
     // before this mapper runs, but resyncZohoRecords calls this mapper
     // directly on Zoho's raw detail response, so both keys are checked.
     subject: optionalString(raw, "subject") ?? optionalString(raw, "subject_content"),
+    // Patched in by fetchZohoInvoices for "General" invoices; on a resync
+    // the raw record is Zoho's detail response, so read the line item.
+    ...itemDescriptionField(raw),
     archived_at: null,
     raw: raw as Json,
     synced_at: new Date().toISOString()
@@ -216,6 +219,19 @@ function getCustomerIsActive(raw: Record<string, unknown>) {
   }
 
   return optionalBoolean(raw, "is_active") ?? true;
+}
+
+// Spread in only when there is a value, so invoices without one don't name
+// the column at all — a sync still works before the column is added.
+function itemDescriptionField(raw: Record<string, unknown>): { item_description?: string } {
+  const direct = optionalString(raw, "item_description");
+  if (direct) return { item_description: direct };
+
+  const lineItems = raw.line_items;
+  if (!Array.isArray(lineItems)) return {};
+  const firstLineItem = lineItems.find((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object");
+  const description = firstLineItem ? optionalString(firstLineItem, "description") : null;
+  return description ? { item_description: description } : {};
 }
 
 function getItemName(raw: Record<string, unknown>) {

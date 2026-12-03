@@ -24,6 +24,8 @@ import { PrintNote, SectionTitle, usePrintPeriod } from "@/components/reports/pr
 export type EventContributionRow = {
   year: string;
   donorName: string | null;
+  /** What the amount was for — set on "General" (no named donor) rows. */
+  note?: string | null;
   group: string | null;
   phone: string | null;
   address: string | null;
@@ -188,7 +190,7 @@ export function EventFundReport({
   const contributionExportHeaders = hidePhones ? ["Donor", "Address", "Amount"] : ["Donor", "Phone", "Address", "Amount"];
   const contributionExportRows = (): ExportCell[][] => [
     ...donorRows.map((row) => [
-      row.donorName ?? "",
+      row.note ? `${row.donorName ?? ""} — ${row.note}` : (row.donorName ?? ""),
       ...(hidePhones ? [] : [row.phone ?? ""]),
       row.address ?? "",
       amountCell(row.total, minimumAmount)
@@ -411,7 +413,10 @@ export function EventFundReport({
               <tbody>
                 {donorRows.map((row, index) => (
                   <tr key={`${row.donorName ?? "unknown"}-${index}`}>
-                    <td data-label="Donor">{row.donorName ?? "—"}</td>
+                    <td data-label="Donor">
+                      {row.donorName ?? "—"}
+                      {row.note && <span className="donor-note">{row.note}</span>}
+                    </td>
                     {!hidePhones && (
                       <td data-label="Phone">
                         <CellValue value={row.phone} />

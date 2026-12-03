@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isGeneralCustomerName } from "@/lib/reports/constants";
 
 const TokenResponse = z.object({
   access_token: z.string(),
@@ -193,7 +194,8 @@ export async function fetchZohoCustomers(
 export async function fetchZohoInvoices(
   accessToken: string,
   existingItemNames = new Map<string, string | null>(),
-  existingSubjects = new Map<string, string>()
+  existingSubjects = new Map<string, string>(),
+  existingDescriptions = new Map<string, string>()
 ) {
   const payload = await fetchZohoList(accessToken, "invoices");
   const invoices = InvoiceResponse.parse(payload).invoices;
@@ -224,6 +226,13 @@ export async function fetchZohoInvoices(
     if (isZeroTotalInvoice(invoice) && !existingSubjects.has(invoiceId)) {
       invoiceIdsForDetail.add(invoiceId);
     }
+
+    // An invoice from the catch-all "General" customer has no named donor;
+    // its line-item description is what says what the amount was. Only
+    // these invoices pay for the call, and only until one is captured.
+    if (isGeneralCustomerName(optionalStringField(invoice, "customer_name")) && !existingDescriptions.has(invoiceId)) {
+      invoiceIdsForDetail.add(invoiceId);
+    }
   });
 
   // Only item_name/subject are pulled from the detail endpoint and merged
@@ -235,7 +244,10 @@ export async function fetchZohoInvoices(
   // reason bills only pull account_name/item_name out of their detail
   // response instead of replacing the whole record (see
   // enrichBillWithLineItemDetails below).
-  const detailById = new Map<string, { itemName: string | null; subject: string | null }>();
+  const detailById = new Map<
+    string,
+    { itemName: string | null; subject: string | null; description: string | null }
+  >();
 
   if (invoiceIdsForDetail.size > 0) {
     const detailResults = await mapWithConcurrency(
@@ -246,13 +258,14 @@ export async function fetchZohoInvoices(
         return {
           invoiceId,
           itemName: detail ? extractItemNameFromInvoiceDetail(detail) : null,
-          subject: detail ? extractSubjectFromInvoiceDetail(detail) : null
+          subject: detail ? extractSubjectFromInvoiceDetail(detail) : null,
+          description: detail ? extractItemDescriptionFromInvoiceDetail(detail) : null
         };
       }
     );
 
-    detailResults.forEach(({ invoiceId, itemName, subject }) => {
-      detailById.set(invoiceId, { itemName, subject });
+    detailResults.forEach(({ invoiceId, itemName, subject, description }) => {
+      detailById.set(invoiceId, { itemName, subject, description });
     });
   }
 
@@ -278,6 +291,14 @@ export async function fetchZohoInvoices(
       patch.subject = existingSubject;
     } else if (backfilledSubject) {
       patch.subject = backfilledSubject;
+    }
+
+    const existingDescription = existingDescriptions.get(invoiceId);
+    const backfilledDescription = detailById.get(invoiceId)?.description;
+    if (existingDescription) {
+      patch.item_description = existingDescription;
+    } else if (backfilledDescription) {
+      patch.item_description = backfilledDescription;
     }
 
     return Object.keys(patch).length > 0 ? { ...invoice, ...patch } : invoice;
@@ -665,6 +686,19 @@ function extractItemNameFromInvoiceDetail(detail: Record<string, unknown>): stri
 function extractSubjectFromInvoiceDetail(detail: Record<string, unknown>): string | null {
   // Zoho's field is "subject_content" (a templated field), not "subject".
   return typeof detail.subject_content === "string" && detail.subject_content.trim() !== "" ? detail.subject_content : null;
+}
+
+// The first line item's description — for a "General" invoice, the only
+// record of what the amount was for.
+function extractItemDescriptionFromInvoiceDetail(detail: Record<string, unknown>): string | null {
+  const lineItem = getFirstRecordFromArray(detail.line_items);
+  const description = lineItem?.description;
+  return typeof description === "string" && description.trim() !== "" ? description.trim() : null;
+}
+
+function optionalStringField(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+  return typeof value === "string" ? value : null;
 }
 
 // A direct/non-cash ubhayam is recorded as a zero-total invoice with the

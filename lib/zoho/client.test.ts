@@ -255,6 +255,51 @@ describe("fetchZohoInvoices", () => {
     // invoices carry an item_name and the detail backfill fetches it.
     expect(fetchMock).toHaveBeenCalledTimes(5);
   });
+
+  it("backfills the line-item description for General invoices only", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+
+      if (url.includes("/invoices?")) {
+        return {
+          ok: true,
+          json: async () => ({
+            invoices: [
+              { invoice_id: "g1", customer_name: "General", item_name: "Mandala Pooja", total: 7600 },
+              { invoice_id: "g2", customer_name: "General", item_name: "Mandala Pooja", total: 5589 },
+              { invoice_id: "d1", customer_name: "Mr. Rajesh Lakshmi", item_name: "Mandala Pooja", total: 500 }
+            ],
+            page_context: { has_more_page: false }
+          })
+        } as Response;
+      }
+
+      if (url.includes("/invoices/g1")) {
+        return {
+          ok: true,
+          json: async () => ({
+            invoice: { invoice_id: "g1", total: 1, line_items: [{ name: "Mandala Pooja", description: "Mandala Pooja - balance collection" }] }
+          })
+        } as Response;
+      }
+
+      return { ok: true, json: async () => ({}) } as Response;
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    // g2's description is already stored, so only g1 costs a detail call.
+    const result = await fetchZohoInvoices("token", new Map(), new Map(), new Map([["g2", "Stored description"]]));
+
+    expect(result).toEqual([
+      expect.objectContaining({ invoice_id: "g1", total: 7600, item_description: "Mandala Pooja - balance collection" }),
+      expect.objectContaining({ invoice_id: "g2", item_description: "Stored description" }),
+      expect.not.objectContaining({ item_description: expect.anything() })
+    ]);
+    const detailCalls = fetchMock.mock.calls.filter(([input]) => !String(input).includes("/invoices?"));
+    expect(detailCalls).toHaveLength(1);
+    expect(String(detailCalls[0][0])).toContain("/invoices/g1");
+  });
 });
 
 describe("enrichBillWithLineItemDetails", () => {
