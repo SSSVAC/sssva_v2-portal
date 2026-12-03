@@ -19,14 +19,20 @@ type AppShellProps = {
 // One shell for every signed-in page: persistent sidebar, a thin appbar
 // carrying only "where am I" plus global controls, and a width-capped
 // content column. Pages supply their own <PageHeader> inside `children`.
+//
+// A share-link guest (a pass scoped to one page) gets no sidebar: every
+// other link in it would bounce them, so the page stands on its own.
 export function AppShell({ viewer, crumbs = [], children }: AppShellProps) {
   const [navOpen, setNavOpen] = useState(false);
+  const showNav = !(viewer.isGuest && viewer.scopePath);
 
   return (
-    <div className={`app${navOpen ? " sidebar-open" : ""}`}>
-      <Suspense fallback={<div className="sidebar" />}>
-        <Sidebar viewer={viewer} onNavigate={() => setNavOpen(false)} />
-      </Suspense>
+    <div className={`app${showNav ? "" : " app-no-nav"}${navOpen ? " sidebar-open" : ""}`}>
+      {showNav && (
+        <Suspense fallback={<div className="sidebar" />}>
+          <Sidebar viewer={viewer} onNavigate={() => setNavOpen(false)} />
+        </Suspense>
+      )}
 
       {navOpen && (
         <button
@@ -39,15 +45,17 @@ export function AppShell({ viewer, crumbs = [], children }: AppShellProps) {
 
       <div>
         <header className="appbar no-print">
-          <button
-            type="button"
-            className="nav-toggle"
-            aria-label="Open navigation"
-            aria-expanded={navOpen}
-            onClick={() => setNavOpen(true)}
-          >
-            <Menu size={18} />
-          </button>
+          {showNav && (
+            <button
+              type="button"
+              className="nav-toggle"
+              aria-label="Open navigation"
+              aria-expanded={navOpen}
+              onClick={() => setNavOpen(true)}
+            >
+              <Menu size={18} />
+            </button>
+          )}
 
           {crumbs.length > 0 && (
             <nav className="appbar-crumbs" aria-label="Breadcrumb">
