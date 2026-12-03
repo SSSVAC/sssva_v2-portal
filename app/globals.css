@@ -354,6 +354,10 @@ p {
   min-height: 100vh;
 }
 
+.app.app-no-nav {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* Background atmosphere: a faint dot grid that fades out down the page,
    under two soft glows (saffron right, indigo left) along the top edge.
    Fixed to the viewport and behind everything, so it gives the canvas
@@ -3673,7 +3677,6 @@ input[type="checkbox"] {
   [data-print-id="monthly-report"] .metric-grid,
   [data-print-id="monthly-report"] .page-desc,
   [data-print-id="monthly-report"] .print-footer,
-  body:not([data-print-scoped]) [data-print-id="monthly-report-others"],
   .section[data-tone] .section-count {
     display: none !important;
   }

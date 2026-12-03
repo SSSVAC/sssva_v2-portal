@@ -284,6 +284,9 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
   // Each section is addressable on its own, so its export menu covers that
   // section rather than the whole report.
   const sectionId = (part: string) => `monthly-report-${part}`;
+  // "Other offerings" and "Bills" drop out entirely in a month with no
+  // entries, so the printed numbering follows whatever is shown.
+  const expensesNumber = othersDonorRows.length > 0 ? 4 : 3;
   const printPart = (part: string) => () => printReportSection(sectionId(part));
   const imagePart = (part: string) => () =>
     exportSectionToImage(sectionId(part), `monthly-report-${part}-${selectedMonth}.png`);
@@ -550,35 +553,35 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
         )}
       </Section>
 
-      <Section
-        printId={sectionId("others")}
-        tone="detail"
-        title={<SectionTitle screen="Others — Detail" print="3. Other offerings — who gave" />}
-        count={othersDonorRows.length}
-        actions={
-          <ExportMenu
-            onExportCsv={() =>
-              exportToCsv(
-                `monthly-report-others-${selectedMonth}.csv`,
-                othersDonorExportHeaders,
-                othersDonorExportRows()
-              )
-            }
-            onExportHtml={() =>
-              exportToHtml(
-                `monthly-report-others-${selectedMonth}.html`,
-                "Monthly Report — Others",
-                othersDonorExportHeaders,
-                othersDonorExportRows()
-              )
-            }
-            onExportPdf={printPart("others")}
-            onExportImage={imagePart("others")}
-          />
-        }
-      >
-        <PrintNote>Offerings outside the regular categories, by person.</PrintNote>
-        {othersDonorRows.length > 0 ? (
+      {othersDonorRows.length > 0 && (
+        <Section
+          printId={sectionId("others")}
+          tone="detail"
+          title={<SectionTitle screen="Others — Detail" print="3. Other offerings — who gave" />}
+          count={othersDonorRows.length}
+          actions={
+            <ExportMenu
+              onExportCsv={() =>
+                exportToCsv(
+                  `monthly-report-others-${selectedMonth}.csv`,
+                  othersDonorExportHeaders,
+                  othersDonorExportRows()
+                )
+              }
+              onExportHtml={() =>
+                exportToHtml(
+                  `monthly-report-others-${selectedMonth}.html`,
+                  "Monthly Report — Others",
+                  othersDonorExportHeaders,
+                  othersDonorExportRows()
+                )
+              }
+              onExportPdf={printPart("others")}
+              onExportImage={imagePart("others")}
+            />
+          }
+        >
+          <PrintNote>Offerings outside the regular categories, by person.</PrintNote>
           <div className="table-panel-scroll">
             <table className="data-table data-table-cards data-table-compact">
               <thead>
@@ -609,17 +612,13 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
               </tfoot>
             </table>
           </div>
-        ) : (
-          <div className="empty-state">
-            <p>No other offerings this month.</p>
-          </div>
-        )}
-      </Section>
+        </Section>
+      )}
 
       <Section
         printId={sectionId("expenses")}
         tone="expense"
-        title={<SectionTitle screen="Expenses" print="3. Expenses paid" />}
+        title={<SectionTitle screen="Expenses" print={`${expensesNumber}. Expenses paid`} />}
         count={monthExpenseRows.length}
         actions={
           <ExportMenu
@@ -687,31 +686,31 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
         )}
       </Section>
 
-      <Section
-        printId={sectionId("bills")}
-        tone="bills"
-        title={<SectionTitle screen="Bills" print="4. Bills" />}
-        count={monthBillRows.length}
-        actions={
-          <ExportMenu
-            onExportCsv={() =>
-              exportToCsv(`monthly-report-bills-${selectedMonth}.csv`, billExportHeaders, billExportRows())
-            }
-            onExportHtml={() =>
-              exportToHtml(
-                `monthly-report-bills-${selectedMonth}.html`,
-                "Monthly Report — Bills",
-                billExportHeaders,
-                billExportRows()
-              )
-            }
-            onExportPdf={printPart("bills")}
-            onExportImage={imagePart("bills")}
-          />
-        }
-      >
-        <PrintNote>Supplier bills dated this month, what has been paid and what is still owed.</PrintNote>
-        {monthBillRows.length > 0 ? (
+      {monthBillRows.length > 0 && (
+        <Section
+          printId={sectionId("bills")}
+          tone="bills"
+          title={<SectionTitle screen="Bills" print={`${expensesNumber + 1}. Bills`} />}
+          count={monthBillRows.length}
+          actions={
+            <ExportMenu
+              onExportCsv={() =>
+                exportToCsv(`monthly-report-bills-${selectedMonth}.csv`, billExportHeaders, billExportRows())
+              }
+              onExportHtml={() =>
+                exportToHtml(
+                  `monthly-report-bills-${selectedMonth}.html`,
+                  "Monthly Report — Bills",
+                  billExportHeaders,
+                  billExportRows()
+                )
+              }
+              onExportPdf={printPart("bills")}
+              onExportImage={imagePart("bills")}
+            />
+          }
+        >
+          <PrintNote>Bills dated this month, what has been paid and what is still owed.</PrintNote>
           <BillsTable
             rows={monthBillRows}
             showAccount
@@ -719,12 +718,8 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
             onShowPaymentsChange={setShowBillPayments}
             totals={{ total: totalBills, paid: totalBillsPaid, due: totalBillsDue }}
           />
-        ) : (
-          <div className="empty-state">
-            <p>No bills this month.</p>
-          </div>
-        )}
-      </Section>
+        </Section>
+      )}
     </div>
   );
 }
