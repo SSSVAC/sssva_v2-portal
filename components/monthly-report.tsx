@@ -135,6 +135,34 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The printed title carries the month ("Monthly Report — November 2026"),
+  // via a CSS variable because the <h1> belongs to the server-rendered page
+  // header. While printing, the document title — which browsers use as the
+  // PDF's file name — names the month too.
+  useEffect(() => {
+    if (!selectedMonth) return;
+    const label = longMonthLabel(selectedMonth);
+    document.body.style.setProperty("--print-month", `" — ${label}"`);
+
+    let previousTitle: string | null = null;
+    const beforePrint = () => {
+      previousTitle = document.title;
+      document.title = `Monthly Report - ${label}`;
+    };
+    const afterPrint = () => {
+      if (previousTitle !== null) document.title = previousTitle;
+      previousTitle = null;
+    };
+    window.addEventListener("beforeprint", beforePrint);
+    window.addEventListener("afterprint", afterPrint);
+
+    return () => {
+      document.body.style.removeProperty("--print-month");
+      window.removeEventListener("beforeprint", beforePrint);
+      window.removeEventListener("afterprint", afterPrint);
+    };
+  }, [selectedMonth]);
+
   const handleMonthChange = (month: string) => {
     setSelectedMonth(month);
     setUrlParams({ month });
@@ -338,7 +366,9 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
             <tr data-tone="bills">
               <th>Bills still to be paid</th>
               <td>
-                {formatCurrency(totalBillsPaid)} paid of {formatCurrency(totalBills)} billed
+                {totalBills === 0
+                  ? "No supplier bills this month"
+                  : `${formatCurrency(totalBillsPaid)} paid of ${formatCurrency(totalBills)} billed`}
               </td>
               <td className="num">{formatCurrency(totalBillsDue)}</td>
             </tr>
@@ -417,25 +447,25 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
               </tr>
             </thead>
             <tbody>
-              <tr>
+              <tr className={totalDonations === 0 ? "print-hide" : undefined}>
                 <td>{INCOME_CATEGORY_LABELS.donations}</td>
                 <td data-label="Amount" className="num">
                   {formatCurrency(totalDonations)}
                 </td>
               </tr>
-              <tr>
+              <tr className={totalArchanai === 0 ? "print-hide" : undefined}>
                 <td>{INCOME_CATEGORY_LABELS.archanai}</td>
                 <td data-label="Amount" className="num">
                   {formatCurrency(totalArchanai)}
                 </td>
               </tr>
-              <tr>
+              <tr className={totalAbhishegam === 0 ? "print-hide" : undefined}>
                 <td>{INCOME_CATEGORY_LABELS.abhishegam}</td>
                 <td data-label="Amount" className="num">
                   {formatCurrency(totalAbhishegam)}
                 </td>
               </tr>
-              <tr>
+              <tr className={totalOthers === 0 ? "print-hide" : undefined}>
                 <td>{INCOME_CATEGORY_LABELS.others}</td>
                 <td data-label="Amount" className="num">
                   {formatCurrency(totalOthers)}
@@ -581,7 +611,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           </div>
         ) : (
           <div className="empty-state">
-            <p>No other income recorded for this month.</p>
+            <p>No other offerings this month.</p>
           </div>
         )}
       </Section>
@@ -620,7 +650,10 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
               <thead>
                 <tr>
                   <th>Item</th>
-                  <th>Account</th>
+                  <th>
+                    <span className="screen-only">Account</span>
+                    <span className="print-only">Type</span>
+                  </th>
                   <th>Date</th>
                   <th className="num">Amount</th>
                 </tr>
@@ -688,7 +721,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           />
         ) : (
           <div className="empty-state">
-            <p>No bills recorded for this month.</p>
+            <p>No supplier bills this month.</p>
           </div>
         )}
       </Section>
