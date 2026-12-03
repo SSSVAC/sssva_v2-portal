@@ -16,70 +16,92 @@ export function guestCanSeeReportCategory(category: string) {
 }
 
 /**
- * Reports inside a closed category that a share link may still open, as
- * "category/slug".
- *
- * A report belongs here only when what a guest receives carries no personal
- * data. Monthly Fixed Contributions is financial, but a guest's copy has no
- * phone numbers and no areas in it — its loader drops them before the props
- * are built (see lib/reports/definitions/financial/monthly-contributions.ts),
- * so the reason the category is closed doesn't apply to it.
+ * Reports inside a closed category that a share link may open as a whole
+ * page, as "category/slug". Empty today: every financial report that can be
+ * shared is shared one period at a time (below), so a link can't be used to
+ * browse other months or years.
  *
  * Deliberately a list here rather than a flag on the report: this file is
  * the only thing standing between a guest and a service-role read, and a
  * report should not be able to open itself up from its own definition.
  */
-export const GUEST_SHAREABLE_REPORTS = [
-  "financial/monthly-contributions",
-  // Carries each contributor's billing address, a deliberate decision: the
-  // list is meant to be passed around, and it has no phone numbers or emails.
-  "financial/monthly-contributions-list"
-];
+export const GUEST_SHAREABLE_REPORTS: string[] = [];
+
+export type SharePeriod = "month" | "year";
 
 /**
- * Reports that may be shared one month at a time, as "category/slug".
+ * Reports that may be shared one period at a time, as "category/slug" →
+ * the period a link is pinned to.
  *
- * Unlike the lists above these are never open to a guest as a whole page:
- * only a share link pinned to `?month=YYYY-MM` opens one, and only for that
- * month. The loader withholds every other month from a guest's props (see
- * lib/reports/definitions/financial/monthly-report.ts), so the month picker
- * can't reveal more than the link was made for. Monthly Report carries donor
- * and vendor names but no emails, phone numbers or addresses.
+ * These are never open to a guest as a whole page: only a share link pinned
+ * to `?month=YYYY-MM` (or `?year=YYYY`) opens one, and only for that period.
+ * Each loader withholds every other period from a guest's props, so the
+ * page's picker can't reveal more than the link was made for.
+ *
+ * - Monthly Report: donor and vendor names; no emails, phones or addresses.
+ * - Monthly Contributions List: names and billing addresses, a deliberate
+ *   decision — the list is meant to be passed around; no phones or emails.
+ * - Monthly Fixed Contributions: a year sheet, so pinned to a year. A guest's
+ *   copy drops phone numbers and areas (see its loader).
  */
-export const GUEST_MONTH_SHAREABLE_REPORTS = ["financial/monthly-report"];
+export const GUEST_PERIOD_SHAREABLE_REPORTS: Record<string, SharePeriod> = {
+  "financial/monthly-report": "month",
+  "financial/monthly-contributions-list": "month",
+  "financial/monthly-contributions": "year"
+};
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
+const YEAR_KEY = /^\d{4}$/;
 
 export function isMonthKey(value: string | undefined | null): value is string {
   return typeof value === "string" && MONTH_KEY.test(value);
 }
 
-export function isMonthScopedReport(category: string, slug: string) {
-  return GUEST_MONTH_SHAREABLE_REPORTS.includes(`${category}/${slug}`);
+export function isYearKey(value: string | undefined | null): value is string {
+  return typeof value === "string" && YEAR_KEY.test(value);
+}
+
+function isPeriodKey(period: SharePeriod, value: string | undefined | null): value is string {
+  return period === "month" ? isMonthKey(value) : isYearKey(value);
+}
+
+/** The period a report's share links are pinned to, or null if it has none. */
+export function sharePeriodOf(category: string, slug: string): SharePeriod | null {
+  const key = `${category}/${slug}`;
+  return Object.hasOwn(GUEST_PERIOD_SHAREABLE_REPORTS, key) ? GUEST_PERIOD_SHAREABLE_REPORTS[key] : null;
 }
 
 /**
- * The path a report page checks a guest's scope against. For a month-scoped
- * report it carries the month, so a link to November doesn't open October;
- * every other report is matched on its bare path as before.
+ * The path a report page checks a guest's scope against. For a
+ * period-scoped report it carries the period, so a link to November doesn't
+ * open October; every other report is matched on its bare path as before.
  */
-export function reportScopePath(category: string, slug: string, month?: string | null) {
+export function reportScopePath(
+  category: string,
+  slug: string,
+  query: Record<string, string | undefined>
+) {
   const path = `/reports/${category}/${slug}`;
-  return isMonthScopedReport(category, slug) && isMonthKey(month) ? `${path}?month=${month}` : path;
+  const period = sharePeriodOf(category, slug);
+  if (!period) return path;
+
+  const value = query[period];
+  return isPeriodKey(period, value) ? `${path}?${period}=${value}` : path;
 }
 
 /**
- * Whether a guest may open a month-scoped report: only with a share link
- * pinned to exactly this month. An unscoped guest code never opens one.
+ * Whether a guest may open a period-scoped report: only with a share link
+ * pinned to exactly this period. An unscoped guest code never opens one.
  */
-export function guestCanSeeMonthReport(
+export function guestCanSeePeriodReport(
   scopePath: string | null,
   category: string,
   slug: string,
-  month: string | undefined
+  query: Record<string, string | undefined>
 ) {
-  if (!scopePath || !isMonthScopedReport(category, slug) || !isMonthKey(month)) return false;
-  return scopePath === reportScopePath(category, slug, month);
+  const period = sharePeriodOf(category, slug);
+  if (!scopePath || !period || !isPeriodKey(period, query[period])) return false;
+  return scopePath === reportScopePath(category, slug, query);
 }
 
 /** Whether a guest may open one report. */
@@ -119,14 +141,18 @@ export function guestLandingPath(scopePath: string | null) {
 const SHAREABLE_PATH = /^\/(functions(\/[a-z0-9-]+)?|reports\/(silai|events)(\/[a-z0-9-]+)?)$/;
 const REPORT_PATH = /^\/reports\/([a-z0-9-]+)\/([a-z0-9-]+)$/;
 
-const MONTH_REPORT_PATH = /^\/reports\/([a-z0-9-]+)\/([a-z0-9-]+)\?month=(\d{4}-(?:0[1-9]|1[0-2]))$/;
+const PERIOD_REPORT_PATH = /^\/reports\/([a-z0-9-]+)\/([a-z0-9-]+)\?(month|year)=([0-9-]+)$/;
 
 export function isShareablePath(path: string) {
   if (SHAREABLE_PATH.test(path)) return true;
 
-  // A report shared one month at a time — only with its month attached.
-  const monthReport = MONTH_REPORT_PATH.exec(path);
-  if (monthReport) return isMonthScopedReport(monthReport[1], monthReport[2]);
+  // A report shared one period at a time — only with its own kind of period
+  // attached, and a well-formed one.
+  const periodReport = PERIOD_REPORT_PATH.exec(path);
+  if (periodReport) {
+    const period = sharePeriodOf(periodReport[1], periodReport[2]);
+    return period === periodReport[3] && isPeriodKey(period, periodReport[4]);
+  }
 
   // A report outside those categories that has opted into sharing.
   const report = REPORT_PATH.exec(path);

@@ -6,11 +6,11 @@ import { CATEGORY_META, getReport, REPORT_REGISTRY } from "@/lib/reports/registr
 import { requireViewerForPath, viewerChrome } from "@/lib/auth/viewer";
 import { ShareLinkButton } from "@/components/share/share-link-button";
 import {
-  guestCanSeeMonthReport,
+  guestCanSeePeriodReport,
   guestCanSeeReport,
   isMonthKey,
-  isMonthScopedReport,
-  reportScopePath
+  reportScopePath,
+  sharePeriodOf
 } from "@/lib/auth/guest-scope";
 import type { ReportCategory } from "@/lib/reports/types";
 
@@ -27,7 +27,7 @@ type PageProps = {
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { category, slug } = await params;
   const query = await searchParams;
-  await requireViewerForPath(reportScopePath(category, slug, query.month));
+  await requireViewerForPath(reportScopePath(category, slug, query));
   const definition = getReport(category, slug);
 
   if (!definition) return {};
@@ -49,15 +49,15 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
   // gets the same redirect for a valid slug and a typo. Don't reorder this.
   const { category, slug } = await params;
   const query = await searchParams;
-  // A month-scoped report is checked against its path WITH the month, so a
-  // link made for one month redirects back to it from any other month.
-  const viewer = await requireViewerForPath(reportScopePath(category, slug, query.month));
+  // A period-scoped report is checked against its path WITH the month or
+  // year, so a link made for one period redirects back to it from any other.
+  const viewer = await requireViewerForPath(reportScopePath(category, slug, query));
   const definition = getReport(category, slug);
   if (!definition) notFound();
   if (
     viewer.kind === "guest" &&
     !guestCanSeeReport(category, slug) &&
-    !guestCanSeeMonthReport(viewer.scopePath, category, slug, query.month)
+    !guestCanSeePeriodReport(viewer.scopePath, category, slug, query)
   ) {
     notFound();
   }
@@ -67,7 +67,7 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
     searchParams: query,
     isGuest: viewer.kind === "guest"
   });
-  const monthScoped = isMonthScopedReport(category, slug);
+  const sharePeriod = sharePeriodOf(category, slug);
   const Component = definition.Component;
 
   return (
@@ -85,11 +85,11 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
         title={definition.title}
         description={definition.description}
         actions={
-          viewer.isAdmin && (guestCanSeeReport(category, slug) || monthScoped) ? (
+          viewer.isAdmin && (guestCanSeeReport(category, slug) || sharePeriod) ? (
             <ShareLinkButton
               path={`/reports/${category}/${slug}`}
               title={definition.title}
-              monthScoped={monthScoped}
+              period={sharePeriod ?? undefined}
             />
           ) : undefined
         }

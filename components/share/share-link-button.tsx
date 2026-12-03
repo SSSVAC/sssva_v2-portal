@@ -10,24 +10,12 @@ type ShareLinkButtonProps = {
   /** Used to name the pass so it's recognisable in the admin list. */
   title: string;
   /**
-   * Pin the link to the month currently selected on the page (read from the
-   * URL's `?month=` when the dialog opens), so it opens that month only.
+   * Pin the link to the month or year currently selected on the page (read
+   * from the URL's `?month=` / `?year=` when the dialog opens), so it opens
+   * that period only.
    */
-  monthScoped?: boolean;
+  period?: "month" | "year";
 };
-
-function currentMonthKey() {
-  if (typeof window === "undefined") return null;
-  const month = new URLSearchParams(window.location.search).get("month");
-  return month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null;
-}
-
-function monthLabel(key: string) {
-  const [year, month] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(
-    new Date(year, month - 1, 1)
-  );
-}
 
 function defaultExpiry() {
   const date = new Date();
@@ -35,15 +23,35 @@ function defaultExpiry() {
   return date.toISOString().slice(0, 10);
 }
 
+function currentPeriodValue(period: "month" | "year") {
+  if (typeof window === "undefined") return null;
+  const value = new URLSearchParams(window.location.search).get(period);
+  if (period === "month") {
+    return value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : null;
+  }
+  // The year sheet leaves the current year out of the URL.
+  if (!value) return String(new Date().getFullYear());
+  return /^\d{4}$/.test(value) ? value : null;
+}
+
+function periodLabel(period: "month" | "year", value: string) {
+  if (period === "year") return value;
+  const [year, month] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(
+    new Date(year, month - 1, 1)
+  );
+}
+
 /**
  * Creates a read-only share link for the page it sits on.
  *
  * The link is a guest pass pinned to this one path, so it opens this page and
  * nothing else — a link to the Silai fund doesn't also expose the event
- * reports. It expires on the chosen date and can be revoked from Guest
+ * reports. For a period-scoped report it is pinned to the month or year on
+ * screen as well. It expires on the chosen date and can be revoked from Guest
  * access at any point.
  */
-export function ShareLinkButton({ path, title, monthScoped = false }: ShareLinkButtonProps) {
+export function ShareLinkButton({ path, title, period }: ShareLinkButtonProps) {
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [expiresOn, setExpiresOn] = useState(defaultExpiry);
@@ -52,10 +60,10 @@ export function ShareLinkButton({ path, title, monthScoped = false }: ShareLinkB
   const [copied, setCopied] = useState(false);
   // Captured when the dialog opens: the month picker can't change while the
   // modal covers it, and the link must match what the admin was looking at.
-  const [month, setMonth] = useState<string | null>(null);
+  const [periodValue, setPeriodValue] = useState<string | null>(null);
 
-  const scopePath = monthScoped && month ? `${path}?month=${month}` : path;
-  const shareTitle = monthScoped && month ? `${title} — ${monthLabel(month)}` : title;
+  const scopePath = period && periodValue ? `${path}?${period}=${periodValue}` : path;
+  const shareTitle = period && periodValue ? `${title} — ${periodLabel(period, periodValue)}` : title;
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
@@ -89,7 +97,7 @@ export function ShareLinkButton({ path, title, monthScoped = false }: ShareLinkB
 
   function close() {
     setOpen(false);
-    setMonth(null);
+    setPeriodValue(null);
     setLink(null);
     setCopied(false);
     setExpiresOn(defaultExpiry());
@@ -101,13 +109,13 @@ export function ShareLinkButton({ path, title, monthScoped = false }: ShareLinkB
         type="button"
         className="btn btn-secondary"
         onClick={() => {
-          if (monthScoped) {
-            const selected = currentMonthKey();
+          if (period) {
+            const selected = currentPeriodValue(period);
             if (!selected) {
-              showToast("Choose a month first, then share it.", "error");
+              showToast(`Choose a ${period} first, then share it.`, "error");
               return;
             }
-            setMonth(selected);
+            setPeriodValue(selected);
           }
           setOpen(true);
         }}
@@ -121,10 +129,10 @@ export function ShareLinkButton({ path, title, monthScoped = false }: ShareLinkB
   return (
     <div className="modal-backdrop no-print" role="presentation" onClick={close}>
       <div className="modal-panel" onClick={(event) => event.stopPropagation()}>
-        <h3>{monthScoped ? "Share this month" : "Share this page"}</h3>
+        <h3>{period ? `Share this ${period}` : "Share this page"}</h3>
         <p className="muted" style={{ marginBottom: 16 }}>
           Anyone with the link can view <strong>{shareTitle}</strong> —{" "}
-          {monthScoped ? "and only that month" : "and only this page"} — until it expires. No
+          {period ? `and only that ${period}` : "and only this page"} — until it expires. No
           sign-in needed, and nothing can be edited.
         </p>
 
