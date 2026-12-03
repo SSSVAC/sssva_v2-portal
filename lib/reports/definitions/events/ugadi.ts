@@ -11,6 +11,7 @@ type Props = {
   billRows: EventBillRow[];
   initialYear?: string;
   initialShowAllMembers?: boolean;
+  initialHidePhones?: boolean;
 };
 
 async function loadUgadi({ supabase, searchParams }: ReportLoaderContext): Promise<Props> {
@@ -25,7 +26,8 @@ async function loadUgadi({ supabase, searchParams }: ReportLoaderContext): Promi
     printTarget: "ugadi",
     ...data,
     initialYear: pickInitialEventYear(data, searchParams.year),
-    initialShowAllMembers: searchParams.all === "1"
+    initialShowAllMembers: searchParams.all === "1",
+    initialHidePhones: searchParams.phones === "hide"
   };
 }
 

@@ -5,7 +5,6 @@ import { formatCurrency, formatDateOnly } from "@/lib/format";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { CellValue } from "@/components/ui/cell-value";
 import { Section } from "@/components/ui/section";
-import { SectionGroup } from "@/components/ui/section-group";
 import { FilterField, ReportToolbar } from "@/components/ui/report-toolbar";
 import {
   exportToCsv,
@@ -17,10 +16,10 @@ import {
   type ExportCell,
   type ExportSection
 } from "@/lib/export";
-import { groupKeyFor, sortGroupNames } from "@/lib/silai-groups";
 import { useUrlParamSetter } from "@/lib/reports/use-url-param";
 import { BillsTable } from "@/components/reports/bills-table";
 import { paymentExportRows, type BillPaymentRow } from "@/lib/reports/bill-payments";
+import { PrintNote, SectionTitle, usePrintPeriod } from "@/components/reports/print-parts";
 
 export type EventContributionRow = {
   year: string;
@@ -86,6 +85,7 @@ type EventFundReportProps = {
   billRows: EventBillRow[];
   initialYear?: string;
   initialShowAllMembers?: boolean;
+  initialHidePhones?: boolean;
   /** Per-member amount that counts as fully contributed; 0 = no minimum. */
   minimumAmount?: number;
 };
@@ -100,6 +100,7 @@ export function EventFundReport({
   billRows,
   initialYear,
   initialShowAllMembers = false,
+  initialHidePhones = false,
   minimumAmount = FULL_AMOUNT_THRESHOLD
 }: EventFundReportProps) {
   const years = useMemo(() => {
@@ -113,6 +114,7 @@ export function EventFundReport({
   const [selectedYear, setSelectedYear] = useState(initialYear ?? years[0] ?? "");
   const [showBillPayments, setShowBillPayments] = useState(false);
   const [showAllMembers, setShowAllMembers] = useState(initialShowAllMembers);
+  const [hidePhones, setHidePhones] = useState(initialHidePhones);
   const setUrlParams = useUrlParamSetter();
 
   const handleYearChange = (year: string) => {
@@ -124,6 +126,13 @@ export function EventFundReport({
     setShowAllMembers(checked);
     setUrlParams({ all: checked ? "1" : null });
   };
+
+  const handleHidePhonesChange = (checked: boolean) => {
+    setHidePhones(checked);
+    setUrlParams({ phones: checked ? "hide" : null });
+  };
+
+  usePrintPeriod(selectedYear, `${title} - ${selectedYear}`);
 
   const yearContributionRows = useMemo(
     () => contributionRows.filter((row) => row.year === selectedYear),
@@ -147,21 +156,16 @@ export function EventFundReport({
   const totalSpent = totalExpenses + totalBills;
   const balance = totalContributions - totalSpent;
 
-  const contributionGroups = useMemo(() => {
-    const byGroup = new Map<string, EventContributionRow[]>();
-
-    visibleContributionRows.forEach((row) => {
-      const key = groupKeyFor(row.group);
-      const list = byGroup.get(key) ?? [];
-      list.push(row);
-      byGroup.set(key, list);
-    });
-
-    return sortGroupNames(Array.from(byGroup.keys())).map((groupName) => {
-      const rows = byGroup.get(groupName) ?? [];
-      return { groupName, rows, subtotal: sumTotals(rows) };
-    });
-  }, [visibleContributionRows]);
+  // One list of donors by name. It used to be split by street, which read
+  // as a collection list rather than "who gave".
+  const donorRows = useMemo(
+    () =>
+      [...visibleContributionRows].sort((a, b) =>
+        (a.donorName ?? "").localeCompare(b.donorName ?? "", undefined, { sensitivity: "base" })
+      ),
+    [visibleContributionRows]
+  );
+  const visibleContributionTotal = sumTotals(donorRows);
 
   const exportPdf = () => printReportSection(printTarget);
   const exportImage = () => exportSectionToImage(printTarget, `${fileSlug}-${selectedYear}.png`);
@@ -181,17 +185,19 @@ export function EventFundReport({
     ["Bills Due", formatCurrency(totalBillsDue)]
   ];
 
-  const contributionExportHeaders = ["Donor", "Phone", "Address", "Amount"];
-  const contributionGroupExportRows = (rows: EventContributionRow[], subtotal: number): ExportCell[][] => [
-    ...rows.map((row) => [row.donorName ?? "", row.phone ?? "", row.address ?? "", amountCell(row.total, minimumAmount)]),
-    ["Subtotal", "", "", amountCell(subtotal, minimumAmount)]
+  const contributionExportHeaders = hidePhones ? ["Donor", "Address", "Amount"] : ["Donor", "Phone", "Address", "Amount"];
+  const contributionExportRows = (): ExportCell[][] => [
+    ...donorRows.map((row) => [
+      row.donorName ?? "",
+      ...(hidePhones ? [] : [row.phone ?? ""]),
+      row.address ?? "",
+      amountCell(row.total, minimumAmount)
+    ]),
+    ["Total", ...(hidePhones ? [] : [""]), "", formatCurrency(visibleContributionTotal)]
   ];
-  const contributionExportSections = (): ExportSection[] =>
-    contributionGroups.map((group) => ({
-      title: `${group.groupName} (${group.rows.length})`,
-      headers: contributionExportHeaders,
-      rows: contributionGroupExportRows(group.rows, group.subtotal)
-    }));
+  const contributionExportSections = (): ExportSection[] => [
+    { title: `Contributions (${donorRows.length})`, headers: contributionExportHeaders, rows: contributionExportRows() }
+  ];
 
   const expenseExportHeaders = ["Item", "Date", "Amount"];
   const expenseExportRows = () => [
@@ -280,31 +286,79 @@ export function EventFundReport({
           />
           Show all members (including not yet paid)
         </label>
+
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={hidePhones}
+            onChange={(event) => handleHidePhonesChange(event.target.checked)}
+          />
+          Hide phone numbers
+        </label>
       </ReportToolbar>
 
+      {/* Paper-only: the printed copy goes to the whole group, so it opens
+          with the year and four plain sentences instead of the dashboard
+          tiles (same layout as the Monthly Report). */}
+      <div className="print-summary" aria-hidden="true">
+        <div className="print-summary-head">
+          Summary for <strong>{selectedYear}</strong>
+        </div>
+        <table className="print-summary-table">
+          <tbody>
+            <tr data-tone="income">
+              <th>Money received</th>
+              <td>Contributions for this event</td>
+              <td className="num">{formatCurrency(totalContributions)}</td>
+            </tr>
+            <tr data-tone="expense">
+              <th>Money spent</th>
+              <td>
+                Expenses {formatCurrency(totalExpenses)} + bills {formatCurrency(totalBills)}
+              </td>
+              <td className="num">{formatCurrency(totalSpent)}</td>
+            </tr>
+            <tr data-tone={balance >= 0 ? "income" : "expense"} className="print-summary-balance">
+              <th>{balance >= 0 ? "Surplus" : "Shortfall"}</th>
+              <td>Money received minus money spent</td>
+              <td className="num">{formatCurrency(Math.abs(balance))}</td>
+            </tr>
+            <tr data-tone="bills">
+              <th>Bills still to be paid</th>
+              <td>
+                {totalBills === 0
+                  ? "No bills this year"
+                  : `${formatCurrency(totalBillsPaid)} paid of ${formatCurrency(totalBills)} billed`}
+              </td>
+              <td className="num">{formatCurrency(totalBillsDue)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <div className="metric-grid" aria-label={`${title} summary`}>
-        <article className="metric-card" data-emphasis="lead">
+        <article className="metric-card" data-emphasis="lead" data-tone="income">
           <div className="metric-head">
             <span>Total Contributions</span>
           </div>
           <div className="metric-value">{formatCurrency(totalContributions)}</div>
           {subtitle && <div className="metric-sub">{subtitle}</div>}
         </article>
-        <article className="metric-card">
+        <article className="metric-card" data-tone="expense">
           <div className="metric-head">
             <span>Total Spent</span>
           </div>
           <div className="metric-value">{formatCurrency(totalSpent)}</div>
           <div className="metric-sub">Expenses + Bills</div>
         </article>
-        <article className="metric-card">
+        <article className="metric-card" data-tone="detail">
           <div className="metric-head">
             <span>Balance</span>
           </div>
           <div className="metric-value">{formatCurrency(balance)}</div>
           <div className="metric-sub">Contributions minus spent</div>
         </article>
-        <article className="metric-card" data-state={totalBillsDue > 0 ? "critical" : "positive"}>
+        <article className="metric-card" data-tone="bills" data-state={totalBillsDue > 0 ? "critical" : "positive"}>
           <div className="metric-head">
             <span>Bills Due</span>
           </div>
@@ -315,15 +369,13 @@ export function EventFundReport({
         </article>
       </div>
 
-      <SectionGroup
+      <Section
         printId={sectionId("contributions")}
-        title="Contributions"
-        description={`${selectedYear} · ${contributionGroups.length} street${
-          contributionGroups.length === 1 ? "" : "s"
-        }`}
+        tone="income"
+        title={<SectionTitle screen="Contributions" print="1. Contributions — who gave" />}
+        count={donorRows.length}
         actions={
           <ExportMenu
-            label="Export contributions"
             onExportCsv={() =>
               exportSectionsToCsv(
                 `${fileSlug}-contributions-${selectedYear}.csv`,
@@ -342,57 +394,59 @@ export function EventFundReport({
           />
         }
       >
-        {contributionGroups.length > 0 ? (
-          contributionGroups.map((group) => (
-            <Section key={group.groupName} title={group.groupName} count={group.rows.length}>
-              <div className="table-panel-scroll">
-                <table className="data-table data-table-cards data-table-donor-cards">
-                  <thead>
-                    <tr>
-                      <th>Donor</th>
-                      <th>Phone</th>
-                      <th>Address</th>
-                      <th className="num">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.rows.map((row, index) => (
-                      <tr key={`${row.donorName ?? "unknown"}-${index}`}>
-                        <td data-label="Donor">{row.donorName ?? "—"}</td>
-                        <td data-label="Phone">
-                          <CellValue value={row.phone} />
-                        </td>
-                        <td data-label="Address">
-                          <CellValue value={row.address} />
-                        </td>
-                        <td data-label="Amount" className={`num ${amountClass(row.total, minimumAmount)}`}>
-                          {formatCurrency(row.total)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={3}>Subtotal</td>
-                      <td data-label="Amount" className="num">
-                        {formatCurrency(group.subtotal)}
+        <PrintNote>Each donor&apos;s contribution for {selectedYear}.</PrintNote>
+        {donorRows.length > 0 ? (
+          <div className="table-panel-scroll">
+            <table
+              className={`data-table data-table-cards data-table-donor-cards${hidePhones ? " data-table-no-phone" : ""}`}
+            >
+              <thead>
+                <tr>
+                  <th>Donor</th>
+                  {!hidePhones && <th>Phone</th>}
+                  <th>Address</th>
+                  <th className="num">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {donorRows.map((row, index) => (
+                  <tr key={`${row.donorName ?? "unknown"}-${index}`}>
+                    <td data-label="Donor">{row.donorName ?? "—"}</td>
+                    {!hidePhones && (
+                      <td data-label="Phone">
+                        <CellValue value={row.phone} />
                       </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </Section>
-          ))
+                    )}
+                    <td data-label="Address">
+                      <CellValue value={row.address} />
+                    </td>
+                    <td data-label="Amount" className={`num ${amountClass(row.total, minimumAmount)}`}>
+                      {formatCurrency(row.total)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={hidePhones ? 2 : 3}>Total</td>
+                  <td data-label="Amount" className="num">
+                    {formatCurrency(visibleContributionTotal)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         ) : (
           <div className="empty-state">
             <p>{showAllMembers ? "No members found." : "No contributions recorded."}</p>
           </div>
         )}
-      </SectionGroup>
+      </Section>
 
       <Section
         printId={sectionId("expenses")}
-        title="Expenses"
+        tone="expense"
+        title={<SectionTitle screen="Expenses" print="2. Expenses paid" />}
         count={yearExpenseRows.length}
         actions={
           <ExportMenu
@@ -416,6 +470,7 @@ export function EventFundReport({
           />
         }
       >
+        <PrintNote>Spending recorded for this event in {selectedYear}.</PrintNote>
         {yearExpenseRows.length > 0 ? (
           <div className="table-panel-scroll">
             <table className="data-table data-table-cards data-table-compact">
@@ -454,41 +509,39 @@ export function EventFundReport({
         )}
       </Section>
 
-      <Section
-        printId={sectionId("bills")}
-        title="Bills"
-        count={yearBillRows.length}
-        actions={
-          <ExportMenu
-            onExportCsv={() =>
-              exportToCsv(`${fileSlug}-bills-${selectedYear}.csv`, billExportHeaders, billExportRows())
-            }
-            onExportHtml={() =>
-              exportToHtml(
-                `${fileSlug}-bills-${selectedYear}.html`,
-                `${title} — Bills`,
-                billExportHeaders,
-                billExportRows()
-              )
-            }
-            onExportPdf={printPart("bills")}
-            onExportImage={imagePart("bills")}
-          />
-        }
-      >
-        {yearBillRows.length > 0 ? (
+      {yearBillRows.length > 0 && (
+        <Section
+          printId={sectionId("bills")}
+          tone="bills"
+          title={<SectionTitle screen="Bills" print="3. Bills" />}
+          count={yearBillRows.length}
+          actions={
+            <ExportMenu
+              onExportCsv={() =>
+                exportToCsv(`${fileSlug}-bills-${selectedYear}.csv`, billExportHeaders, billExportRows())
+              }
+              onExportHtml={() =>
+                exportToHtml(
+                  `${fileSlug}-bills-${selectedYear}.html`,
+                  `${title} — Bills`,
+                  billExportHeaders,
+                  billExportRows()
+                )
+              }
+              onExportPdf={printPart("bills")}
+              onExportImage={imagePart("bills")}
+            />
+          }
+        >
+          <PrintNote>Bills for this event, what has been paid and what is still owed.</PrintNote>
           <BillsTable
             rows={yearBillRows}
             showPayments={showBillPayments}
             onShowPaymentsChange={setShowBillPayments}
             totals={{ total: totalBills, paid: totalBillsPaid, due: totalBillsDue }}
           />
-        ) : (
-          <div className="empty-state">
-            <p>No bills recorded.</p>
-          </div>
-        )}
-      </Section>
+        </Section>
+      )}
     </div>
   );
 }
