@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  guestCanSeeMonthReport,
+  guestCanSeePeriodReport,
   guestCanSeeReport,
   guestCanSeeReportCategory,
   guestCanAccessPath,
@@ -19,8 +19,9 @@ describe("what a guest may open", () => {
   it("opens the financial reports cleared for share links", () => {
     // Monthly Contributions drops phone and area for a guest — see
     // lib/reports/definitions/financial/monthly-contributions.ts.
-    expect(guestCanSeeReport("financial", "monthly-contributions")).toBe(true);
-    expect(guestCanSeeReport("financial", "monthly-contributions-list")).toBe(true);
+    // Both are shared one period at a time now, never as a whole page.
+    expect(guestCanSeeReport("financial", "monthly-contributions")).toBe(false);
+    expect(guestCanSeeReport("financial", "monthly-contributions-list")).toBe(false);
   });
 
   it("still opens the categories that were always open", () => {
@@ -38,7 +39,7 @@ describe("isShareablePath", () => {
   it("accepts the guest areas and the opted-in report", () => {
     expect(isShareablePath("/reports/silai/silai-fund")).toBe(true);
     expect(isShareablePath("/functions")).toBe(true);
-    expect(isShareablePath("/reports/financial/monthly-contributions")).toBe(true);
+    expect(isShareablePath("/reports/financial/monthly-contributions?year=2026")).toBe(true);
   });
 
   it("refuses the financial reports that carry personal data", () => {
@@ -81,19 +82,19 @@ describe("month-scoped share links", () => {
   });
 
   it("checks the page against its path with the month", () => {
-    expect(reportScopePath("financial", "monthly-report", "2026-11")).toBe(november);
-    expect(reportScopePath("financial", "monthly-report", undefined)).toBe("/reports/financial/monthly-report");
-    expect(reportScopePath("financial", "monthly-report", "../x")).toBe("/reports/financial/monthly-report");
+    expect(reportScopePath("financial", "monthly-report", { month: "2026-11" })).toBe(november);
+    expect(reportScopePath("financial", "monthly-report", {})).toBe("/reports/financial/monthly-report");
+    expect(reportScopePath("financial", "monthly-report", { month: "../x" })).toBe("/reports/financial/monthly-report");
     // Other reports ignore the month, so their links keep matching.
-    expect(reportScopePath("silai", "silai-fund", "2026-11")).toBe("/reports/silai/silai-fund");
+    expect(reportScopePath("silai", "silai-fund", { month: "2026-11" })).toBe("/reports/silai/silai-fund");
   });
 
   it("opens only the linked month, and never for an unscoped guest code", () => {
-    expect(guestCanSeeMonthReport(november, "financial", "monthly-report", "2026-11")).toBe(true);
-    expect(guestCanSeeMonthReport(november, "financial", "monthly-report", "2026-10")).toBe(false);
-    expect(guestCanSeeMonthReport(november, "financial", "monthly-report", undefined)).toBe(false);
-    expect(guestCanSeeMonthReport(null, "financial", "monthly-report", "2026-11")).toBe(false);
-    expect(guestCanSeeMonthReport("/reports/silai/silai-fund", "financial", "monthly-report", "2026-11")).toBe(
+    expect(guestCanSeePeriodReport(november, "financial", "monthly-report", { month: "2026-11" })).toBe(true);
+    expect(guestCanSeePeriodReport(november, "financial", "monthly-report", { month: "2026-10" })).toBe(false);
+    expect(guestCanSeePeriodReport(november, "financial", "monthly-report", {})).toBe(false);
+    expect(guestCanSeePeriodReport(null, "financial", "monthly-report", { month: "2026-11" })).toBe(false);
+    expect(guestCanSeePeriodReport("/reports/silai/silai-fund", "financial", "monthly-report", { month: "2026-11" })).toBe(
       false
     );
   });
@@ -101,5 +102,34 @@ describe("month-scoped share links", () => {
   it("keeps the whole report closed to guests", () => {
     expect(guestCanSeeReport("financial", "monthly-report")).toBe(false);
     expect(guestCanAccessPath(november, "/reports/financial/monthly-report?month=2026-10")).toBe(false);
+  });
+});
+
+describe("contributions share links", () => {
+  const listNov = "/reports/financial/monthly-contributions-list?month=2026-11";
+  const sheet2026 = "/reports/financial/monthly-contributions?year=2026";
+
+  it("pins the contributions list to a month and the year sheet to a year", () => {
+    expect(isShareablePath(listNov)).toBe(true);
+    expect(isShareablePath(sheet2026)).toBe(true);
+    // The bare pages, and the wrong kind of period, are refused.
+    expect(isShareablePath("/reports/financial/monthly-contributions-list")).toBe(false);
+    expect(isShareablePath("/reports/financial/monthly-contributions")).toBe(false);
+    expect(isShareablePath("/reports/financial/monthly-contributions-list?year=2026")).toBe(false);
+    expect(isShareablePath("/reports/financial/monthly-contributions?month=2026-11")).toBe(false);
+    expect(isShareablePath("/reports/financial/monthly-contributions?year=26")).toBe(false);
+  });
+
+  it("opens only the linked month or year", () => {
+    const list = ["financial", "monthly-contributions-list"] as const;
+    expect(guestCanSeePeriodReport(listNov, ...list, { month: "2026-11" })).toBe(true);
+    expect(guestCanSeePeriodReport(listNov, ...list, { month: "2026-10" })).toBe(false);
+    expect(guestCanSeePeriodReport(null, ...list, { month: "2026-11" })).toBe(false);
+
+    const sheet = ["financial", "monthly-contributions"] as const;
+    expect(reportScopePath(...sheet, { year: "2026" })).toBe(sheet2026);
+    expect(guestCanSeePeriodReport(sheet2026, ...sheet, { year: "2026" })).toBe(true);
+    expect(guestCanSeePeriodReport(sheet2026, ...sheet, { year: "2025" })).toBe(false);
+    expect(guestCanSeePeriodReport(sheet2026, ...sheet, {})).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import {
 import type { ReportDefinition, ReportLoaderContext } from "@/lib/reports/types";
 import { getAllCustomers, getLastNMonths } from "@/lib/reports/shared-queries";
 import { DONATION_ITEM_NAME } from "@/lib/reports/constants";
+import { isMonthKey } from "@/lib/auth/guest-scope";
 import {
   buildContributionListRows,
   type ContributionInvoice,
@@ -21,16 +22,35 @@ type Props = {
 // the full Monthly Fixed Contributions sheet.
 const MONTHS_SHOWN = 12;
 
-// Carries billing addresses (no phones or emails). Share links may open it
-// because it is listed in GUEST_SHAREABLE_REPORTS (lib/auth/guest-scope.ts).
+function monthOption(key: string): ContributionListMonth & { short: string } {
+  const [year, month] = key.split("-").map(Number);
+  const label = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric" }).format(
+    new Date(year, month - 1, 1)
+  );
+  return { key, label, short: label };
+}
+
+function nextMonthStart(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+}
+
+// Carries billing addresses (no phones or emails). Share links open it one
+// month at a time (GUEST_PERIOD_SHAREABLE_REPORTS in lib/auth/guest-scope.ts):
+// a guest's props hold the linked month only, because the month picker
+// filters client-side and would otherwise show every month in them.
 async function loadMonthlyContributionsList({
   supabase,
-  searchParams
+  searchParams,
+  isGuest
 }: ReportLoaderContext): Promise<Props> {
-  const months = getLastNMonths(MONTHS_SHOWN).map((month) => ({
-    ...month,
-    short: month.label
-  }));
+  const guestMonth = isGuest && isMonthKey(searchParams.month) ? searchParams.month : null;
+  if (isGuest && !guestMonth) return { months: [], rows: [] };
+
+  const months = guestMonth
+    ? [monthOption(guestMonth)]
+    : getLastNMonths(MONTHS_SHOWN).map((month) => ({ ...month, short: month.label }));
+  const rangeEnd = guestMonth ? nextMonthStart(guestMonth) : "9999-12-31";
 
   const [customers, { data: invoices }] = await Promise.all([
     getAllCustomers(supabase),
@@ -40,6 +60,7 @@ async function loadMonthlyContributionsList({
       .is("archived_at", null)
       .ilike("item_name", `%${DONATION_ITEM_NAME}%`)
       .gte("date", `${months[0].key}-01`)
+      .lt("date", rangeEnd)
       .returns<ContributionInvoice[]>()
   ]);
 

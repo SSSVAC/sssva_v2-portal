@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { Route } from "next";
 import { MessageCircle, Search, Share2 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/components/toast";
@@ -8,7 +10,6 @@ import { ExportMenu } from "@/components/ui/export-menu";
 import { Section } from "@/components/ui/section";
 import { FilterField, ReportToolbar } from "@/components/ui/report-toolbar";
 import { CellValue } from "@/components/ui/cell-value";
-import { useUrlParamSetter } from "@/lib/reports/use-url-param";
 import {
   exportSectionsToCsv,
   exportSectionsToHtml,
@@ -79,7 +80,7 @@ export function MonthlyContributionsReport({
   showContact
 }: MonthlyContributionsReportProps) {
   const { showToast } = useToast();
-  const setUrlParams = useUrlParamSetter();
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [sharing, setSharing] = useState<null | "update" | "follow-up">(null);
@@ -137,8 +138,15 @@ export function MonthlyContributionsReport({
     [months, rows]
   );
 
+  // The year decides which invoices the loader reads, so changing it needs a
+  // real navigation, not the replaceState used for client-side filters —
+  // otherwise the address says one year while the page still shows another,
+  // and a share link made from it would pin the wrong year.
   const handleYearChange = (next: string) => {
-    setUrlParams({ year: next === String(years[0]) ? null : next });
+    const url = new URL(window.location.href);
+    if (next === String(years[0])) url.searchParams.delete("year");
+    else url.searchParams.set("year", next);
+    router.push(`${url.pathname}${url.search}` as Route);
   };
 
   async function share(kind: "update" | "follow-up") {

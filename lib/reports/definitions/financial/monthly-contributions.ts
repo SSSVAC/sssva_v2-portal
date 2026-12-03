@@ -17,6 +17,7 @@ import {
   currentMonthKey,
   type ContributionInvoice
 } from "@/lib/reports/monthly-contributions";
+import { isYearKey } from "@/lib/auth/guest-scope";
 
 type Props = {
   year: number;
@@ -49,7 +50,11 @@ async function loadMonthlyContributions({
   const now = new Date();
   const thisMonth = currentMonthKey(now);
   const thisYear = Number(thisMonth.slice(0, 4));
-  const year = readYear(searchParams, thisYear);
+  // A guest arrives on a link pinned to one year (the page has checked it
+  // against the link), and gets that year only — the year picker offers
+  // nothing else, and no other year's invoices are read.
+  const guestYear = isGuest && isYearKey(searchParams.year) ? Number(searchParams.year) : null;
+  const year = guestYear ?? readYear(searchParams, thisYear);
   const months = contributionYearMonths(year);
 
   const [customers, { data: invoices }] = await Promise.all([
@@ -66,7 +71,9 @@ async function loadMonthlyContributions({
 
   return {
     year,
-    years: Array.from({ length: thisYear - EARLIEST_YEAR + 1 }, (_, index) => thisYear - index),
+    years: guestYear
+      ? [guestYear]
+      : Array.from({ length: thisYear - EARLIEST_YEAR + 1 }, (_, index) => thisYear - index),
     months,
     // A share link's copy carries no phone numbers or areas at all — they
     // are dropped here, before the data reaches the page, rather than
@@ -87,10 +94,10 @@ async function loadMonthlyContributions({
   };
 }
 
-// Shareable: this is the one financial report a guest may open, because a
-// guest's copy has no phone numbers or areas in it. That permission lives in
-// GUEST_SHAREABLE_REPORTS in lib/auth/guest-scope.ts, not here — see the note
-// there about why a report can't grant it to itself.
+// Shareable one year at a time, because a guest's copy has no phone numbers
+// or areas in it. That permission lives in GUEST_PERIOD_SHAREABLE_REPORTS in
+// lib/auth/guest-scope.ts, not here — see the note there about why a report
+// can't grant it to itself.
 export const monthlyContributions: ReportDefinition<Props> = {
   slug: "monthly-contributions",
   category: "financial",
