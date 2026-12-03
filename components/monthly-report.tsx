@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatCurrency, formatDateOnly } from "@/lib/format";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { Section } from "@/components/ui/section";
@@ -23,6 +23,7 @@ import { paymentExportRows, type BillPaymentRow } from "@/lib/reports/bill-payme
 import { INCOME_CATEGORY_LABELS, type MonthlyIncomeCategory } from "@/lib/reports/monthly-income";
 import { buildMonthlyReportMessage } from "@/lib/reports/monthly-report-message";
 import { useToast } from "@/components/toast";
+import { PrintNote, SectionTitle, usePrintPeriod } from "@/components/reports/print-parts";
 
 export type { MonthlyIncomeCategory };
 
@@ -65,25 +66,6 @@ type MonthlyReportProps = {
 
 function sumTotals<T extends { total: number }>(rows: T[]) {
   return rows.reduce((sum, row) => sum + row.total, 0);
-}
-
-/**
- * A section title with a plainer, numbered wording for the printed copy,
- * which goes to the whole group rather than to the people who keep the
- * accounts. The screen keeps the short label staff already know.
- */
-function SectionTitle({ screen, print }: { screen: string; print: string }) {
-  return (
-    <>
-      <span className="screen-only">{screen}</span>
-      <span className="print-only">{print}</span>
-    </>
-  );
-}
-
-/** One plain sentence under a section heading, on paper only. */
-function PrintNote({ children }: { children: ReactNode }) {
-  return <p className="print-only print-section-note">{children}</p>;
 }
 
 function longMonthLabel(key: string) {
@@ -135,33 +117,8 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The printed title carries the month ("Monthly Report — November 2026"),
-  // via a CSS variable because the <h1> belongs to the server-rendered page
-  // header. While printing, the document title — which browsers use as the
-  // PDF's file name — names the month too.
-  useEffect(() => {
-    if (!selectedMonth) return;
-    const label = longMonthLabel(selectedMonth);
-    document.body.style.setProperty("--print-month", `" — ${label}"`);
-
-    let previousTitle: string | null = null;
-    const beforePrint = () => {
-      previousTitle = document.title;
-      document.title = `Monthly Report - ${label}`;
-    };
-    const afterPrint = () => {
-      if (previousTitle !== null) document.title = previousTitle;
-      previousTitle = null;
-    };
-    window.addEventListener("beforeprint", beforePrint);
-    window.addEventListener("afterprint", afterPrint);
-
-    return () => {
-      document.body.style.removeProperty("--print-month");
-      window.removeEventListener("beforeprint", beforePrint);
-      window.removeEventListener("afterprint", afterPrint);
-    };
-  }, [selectedMonth]);
+  const printMonthLabel = selectedMonth ? longMonthLabel(selectedMonth) : "";
+  usePrintPeriod(printMonthLabel, `Monthly Report - ${printMonthLabel}`);
 
   const handleMonthChange = (month: string) => {
     setSelectedMonth(month);

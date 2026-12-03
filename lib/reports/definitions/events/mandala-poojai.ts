@@ -13,6 +13,7 @@ type Props = {
   billRows: EventBillRow[];
   initialYear?: string;
   initialShowAllMembers?: boolean;
+  initialHidePhones?: boolean;
   minimumAmount: number;
 };
 
@@ -30,7 +31,8 @@ async function loadMandalaPoojai({ supabase, searchParams }: ReportLoaderContext
     ...data,
     minimumAmount: 0,
     initialYear: pickInitialEventYear(data, searchParams.year),
-    initialShowAllMembers: searchParams.all === "1"
+    initialShowAllMembers: searchParams.all === "1",
+    initialHidePhones: searchParams.phones === "hide"
   };
 }
 

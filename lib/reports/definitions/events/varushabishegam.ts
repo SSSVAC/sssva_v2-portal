@@ -12,6 +12,7 @@ type Props = {
   billRows: EventBillRow[];
   initialYear?: string;
   initialShowAllMembers?: boolean;
+  initialHidePhones?: boolean;
 };
 
 // "வருஷாபிஷேகம்" (Varusha Abhishegam, the annual one) is distinct from the
@@ -29,7 +30,8 @@ async function loadVarushabishegam({ supabase, searchParams }: ReportLoaderConte
     printTarget: "varushabishegam",
     ...data,
     initialYear: pickInitialEventYear(data, searchParams.year),
-    initialShowAllMembers: searchParams.all === "1"
+    initialShowAllMembers: searchParams.all === "1",
+    initialHidePhones: searchParams.phones === "hide"
   };
 }
 

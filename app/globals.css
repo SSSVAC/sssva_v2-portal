@@ -3088,6 +3088,21 @@ input[type="checkbox"] {
     font-variant-numeric: tabular-nums;
   }
 
+  /* Phone column left out (event reports' "Hide phone numbers"): the cells
+     are name, address, amount, so the amount moves up beside the name. */
+  .data-table-cards.data-table-donor-cards.data-table-no-phone tbody td:nth-child(2) {
+    grid-row: 2;
+  }
+
+  .data-table-cards.data-table-donor-cards.data-table-no-phone tbody td:nth-child(3) {
+    grid-area: 1 / 2;
+    color: inherit;
+    font-size: var(--fs-body);
+    font-weight: 650;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* The subtotal is a footing line, not a card of its own. */
   .data-table-cards.data-table-donor-cards tfoot tr {
     margin-top: 6px;
@@ -3639,8 +3654,8 @@ input[type="checkbox"] {
     display: none !important;
   }
 
-  [data-print-id="monthly-report"] h1::after {
-    content: var(--print-month, "");
+  [data-print-id]:has(.print-summary) h1::after {
+    content: var(--print-period, "");
   }
 
   /* A section with nothing in it shrinks to its heading and one line, so
@@ -3674,9 +3689,9 @@ input[type="checkbox"] {
 
   /* The summary box replaces the dashboard tiles on paper: four plain
      sentences a reader can take in without knowing the accounts. */
-  [data-print-id="monthly-report"] .metric-grid,
-  [data-print-id="monthly-report"] .page-desc,
-  [data-print-id="monthly-report"] .print-footer,
+  [data-print-id]:has(.print-summary) .metric-grid,
+  [data-print-id]:has(.print-summary) .page-desc,
+  [data-print-id]:has(.print-summary) .print-footer,
   .section[data-tone] .section-count {
     display: none !important;
   }

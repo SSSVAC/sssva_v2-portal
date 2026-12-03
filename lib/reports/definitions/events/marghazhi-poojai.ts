@@ -13,6 +13,7 @@ type Props = {
   billRows: EventBillRow[];
   initialYear?: string;
   initialShowAllMembers?: boolean;
+  initialHidePhones?: boolean;
 };
 
 async function loadMarghazhiPoojai({ supabase, searchParams }: ReportLoaderContext): Promise<Props> {
@@ -28,7 +29,8 @@ async function loadMarghazhiPoojai({ supabase, searchParams }: ReportLoaderConte
     printTarget: "marghazhi-poojai",
     ...data,
     initialYear: pickInitialEventYear(data, searchParams.year),
-    initialShowAllMembers: searchParams.all === "1"
+    initialShowAllMembers: searchParams.all === "1",
+    initialHidePhones: searchParams.phones === "hide"
   };
 }
 
