@@ -54,8 +54,8 @@ export function ReportShell({
       <div className="print-footer" aria-hidden="true">
         <strong>Notes</strong>
         <ul>
-          <li>Figures come from Zoho Books, the system of record, as of the last sync.</li>
-          <li>Amounts are in Indian rupees (INR).</li>
+          <li>Figures are taken from the temple&apos;s accounts, as last updated.</li>
+          <li>All amounts are in Indian rupees (₹).</li>
         </ul>
       </div>
     </div>
