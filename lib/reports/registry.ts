@@ -5,6 +5,7 @@ import { monthlyContributions } from "./definitions/financial/monthly-contributi
 import { monthlyContributionsList } from "./definitions/financial/monthly-contributions-list";
 import { monthlyDonors } from "./definitions/financial/monthly-donors";
 import { registration } from "./definitions/financial/registration";
+import { receiptRegister } from "./definitions/financial/receipt-register";
 import { silaiContributions } from "./definitions/silai/silai-contributions";
 import { silaiFund } from "./definitions/silai/silai-fund";
 import { silaiByGroup } from "./definitions/silai/silai-by-group";
@@ -21,6 +22,7 @@ export const REPORT_REGISTRY: ReportDefinition[] = [
   memberMonthlyDonation,
   monthlyDonors,
   registration,
+  receiptRegister,
   silaiContributions,
   silaiFund,
   silaiByGroup,

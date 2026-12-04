@@ -3927,6 +3927,53 @@ input[type="checkbox"] {
   font-weight: 650;
 }
 
+/* Receipt Register: void, draft and deleted receipts stay in the list,
+   greyed out and struck through, so the numbering reads end to end. */
+.register-row-cancelled td {
+  color: var(--text-muted);
+}
+
+.register-row-cancelled .register-amount {
+  text-decoration: line-through;
+}
+
+.register-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.register-subhead {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.register-numbering > p,
+.register-help,
+.register-ranges {
+  margin: 0;
+  padding: 10px 16px;
+}
+
+.register-help {
+  padding-top: 8px;
+  padding-bottom: 0;
+}
+
+.register-ranges {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+
 /* Heading for the month's Archanai / Abishegam / fee totals, under the
    contributions list in the same printable section. */
 .contribution-list-subhead {
