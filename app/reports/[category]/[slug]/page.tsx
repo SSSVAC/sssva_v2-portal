@@ -65,7 +65,8 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
   const data = await definition.loader({
     supabase: viewer.supabase,
     searchParams: query,
-    isGuest: viewer.kind === "guest"
+    isGuest: viewer.kind === "guest",
+    isAdmin: viewer.isAdmin
   });
   const sharePeriod = sharePeriodOf(category, slug);
   const Component = definition.Component;

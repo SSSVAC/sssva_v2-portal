@@ -13,6 +13,8 @@ export type ReportLoaderContext = {
    * hidden by the component afterwards.
    */
   isGuest: boolean;
+  /** An admin: may create share links (guest passes). Never true for a guest. */
+  isAdmin?: boolean;
 };
 
 // TProps mirrors whatever prop shape the report's own display component

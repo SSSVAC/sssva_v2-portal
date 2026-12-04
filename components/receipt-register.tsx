@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Search } from "lucide-react";
+import { ReceiptShareButton } from "@/components/receipts/receipt-share-button";
 import { formatCurrency, formatDateOnly } from "@/lib/format";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { Section } from "@/components/ui/section";
@@ -28,6 +30,8 @@ import {
 type Props = {
   /** Every receipt, in register (number) order. */
   rows: RegisterRow[];
+  /** Admins get a WhatsApp button per receipt. */
+  canSend?: boolean;
   initialYear?: string;
   initialMonth?: string;
 };
@@ -56,7 +60,7 @@ function currentPeriod() {
   return { year: String(now.getFullYear()), month: String(now.getMonth() + 1).padStart(2, "0") };
 }
 
-export function ReceiptRegister({ rows, initialYear, initialMonth }: Props) {
+export function ReceiptRegister({ rows, canSend = false, initialYear, initialMonth }: Props) {
   const setUrlParams = useUrlParamSetter();
   const years = useMemo(
     () => [...new Set(rows.map((row) => row.date?.slice(0, 4)).filter((year): year is string => !!year))].sort().reverse(),
@@ -252,12 +256,15 @@ export function ReceiptRegister({ rows, initialYear, initialMonth }: Props) {
                   <th>Purpose</th>
                   <th className="num">Amount</th>
                   <th>Status</th>
+                  {canSend && <th className="no-print">Send</th>}
                 </tr>
               </thead>
               <tbody>
                 {visibleRows.map((row) => (
                   <tr key={row.id} className={isCancelled(row.status) ? "register-row-cancelled" : undefined}>
-                    <td data-label="Receipt No">{row.number ?? "—"}</td>
+                    <td data-label="Receipt No">
+                      <Link href={`/receipts/${row.id}`}>{row.number ?? "—"}</Link>
+                    </td>
                     <td data-label="Date">{row.date ? formatDateOnly(row.date) : "—"}</td>
                     <td data-label="Donor">{row.donor}</td>
                     <td data-label="Purpose" data-card-width="full">
@@ -270,6 +277,23 @@ export function ReceiptRegister({ rows, initialYear, initialMonth }: Props) {
                     <td data-label="Status">
                       <span className={STATUS_PILL[row.status]}>{REGISTER_STATUS_LABELS[row.status]}</span>
                     </td>
+                    {canSend && (
+                      <td data-label="Send" className="no-print">
+                        {!isCancelled(row.status) && (
+                          <ReceiptShareButton
+                            id={row.id}
+                            phone={row.phone}
+                            receipt={{
+                              number: row.number,
+                              date: row.date,
+                              donor: row.donor,
+                              purpose: row.purpose,
+                              total: row.total
+                            }}
+                          />
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -280,6 +304,7 @@ export function ReceiptRegister({ rows, initialYear, initialMonth }: Props) {
                   </td>
                   <td className="num">{formatCurrency(summary.amount)}</td>
                   <td />
+                  {canSend && <td className="no-print" />}
                 </tr>
               </tfoot>
             </table>

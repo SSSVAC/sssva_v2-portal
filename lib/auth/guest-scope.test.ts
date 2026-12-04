@@ -4,7 +4,9 @@ import {
   guestCanSeeReport,
   guestCanSeeReportCategory,
   guestCanAccessPath,
+  guestCanSeeReceipt,
   isShareablePath,
+  receiptPath,
   reportScopePath
 } from "./guest-scope";
 
@@ -131,5 +133,34 @@ describe("contributions share links", () => {
     expect(guestCanSeePeriodReport(sheet2026, ...sheet, { year: "2026" })).toBe(true);
     expect(guestCanSeePeriodReport(sheet2026, ...sheet, { year: "2025" })).toBe(false);
     expect(guestCanSeePeriodReport(sheet2026, ...sheet, {})).toBe(false);
+  });
+});
+
+describe("receipt share links", () => {
+  const id = "7638915000001185001";
+
+  it("opens only the receipt the link was made for", () => {
+    expect(guestCanSeeReceipt(receiptPath(id), id)).toBe(true);
+    expect(guestCanSeeReceipt(receiptPath(id), "7638915000001186001")).toBe(false);
+  });
+
+  it("never opens a receipt for an unscoped guest code or another page's link", () => {
+    expect(guestCanSeeReceipt(null, id)).toBe(false);
+    expect(guestCanSeeReceipt("/reports/silai", id)).toBe(false);
+    expect(guestCanSeeReceipt(`${receiptPath(id)}?x=1`, id)).toBe(false);
+  });
+
+  it("refuses ids that aren't plain Zoho ids", () => {
+    expect(guestCanSeeReceipt("/receipts/../records", "../records")).toBe(false);
+    expect(guestCanSeeReceipt("/receipts/", "")).toBe(false);
+  });
+
+  it("can be shared, but only in its exact shape", () => {
+    expect(isShareablePath(receiptPath(id))).toBe(true);
+    expect(isShareablePath("/receipts")).toBe(false);
+    expect(isShareablePath("/receipts/abc")).toBe(false);
+    expect(isShareablePath(`/receipts/${id}/edit`)).toBe(false);
+    expect(isShareablePath(`/receipts/${id}?print=1`)).toBe(false);
+    expect(isShareablePath(`//receipts/${id}`)).toBe(false);
   });
 });

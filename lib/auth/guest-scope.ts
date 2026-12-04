@@ -111,6 +111,29 @@ export function guestCanSeeReport(category: string, slug: string) {
   return GUEST_SHAREABLE_REPORTS.includes(`${category}/${slug}`);
 }
 
+/**
+ * One receipt, shared with the donor who gave it: `/receipts/<zoho invoice id>`.
+ *
+ * Opened only by a link made for exactly that receipt. An unscoped guest
+ * code never opens one, because receipts are donor records and the ids are
+ * close enough together to step through. The page shows the donor's name,
+ * the purpose and the amount, and no phone, email or address.
+ */
+const RECEIPT_ID = /^\d{1,30}$/;
+const RECEIPT_PATH = /^\/receipts\/(\d{1,30})$/;
+
+export function isReceiptId(value: string | undefined | null): value is string {
+  return typeof value === "string" && RECEIPT_ID.test(value);
+}
+
+export function receiptPath(id: string) {
+  return `/receipts/${id}`;
+}
+
+export function guestCanSeeReceipt(scopePath: string | null, id: string) {
+  return isReceiptId(id) && scopePath === receiptPath(id);
+}
+
 /** Where an unscoped guest lands, and where a blocked one is sent back to. */
 export const GUEST_HOME = "/functions";
 
@@ -145,6 +168,7 @@ const PERIOD_REPORT_PATH = /^\/reports\/([a-z0-9-]+)\/([a-z0-9-]+)\?(month|year)
 
 export function isShareablePath(path: string) {
   if (SHAREABLE_PATH.test(path)) return true;
+  if (RECEIPT_PATH.test(path)) return true;
 
   // A report shared one period at a time — only with its own kind of period
   // attached, and a well-formed one.

@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { CATEGORY_META, getReport } from "@/lib/reports/registry";
 import type { ReportCategory } from "@/lib/reports/types";
 import type { SharePreview } from "@/lib/share/link-preview";
+import { TEMPLE_NAME } from "@/lib/branding";
 
 // Deliberately separate from lib/share/link-preview.ts. This half reaches
 // into the report registry, which imports the report components — pulling
@@ -41,6 +42,24 @@ export async function describeSharePath(path: string): Promise<SharePreview | nu
     return {
       title: data.title,
       description: data.subtitle ?? data.description ?? "Function arrangements, view only."
+    };
+  }
+
+  // A receipt link names the receipt number only: no donor, no amount, so a
+  // forwarded preview card says nothing about who gave what.
+  const receiptMatch = /^\/receipts\/(\d{1,30})$/.exec(path);
+  if (receiptMatch) {
+    const admin = createAdminClient();
+    const { data } = await admin
+      .from("zoho_invoices")
+      .select("invoice_number")
+      .eq("zoho_invoice_id", receiptMatch[1])
+      .maybeSingle();
+
+    if (!data) return null;
+    return {
+      title: `Donation receipt ${data.invoice_number ?? ""}`.trim(),
+      description: TEMPLE_NAME
     };
   }
 
