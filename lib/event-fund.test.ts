@@ -34,6 +34,14 @@ describe("generalInvoiceNote", () => {
     ).toBe("Balance collection");
   });
 
+  it("also drops a year that follows the item name", () => {
+    expect(
+      generalInvoiceNote(
+        invoice({ item_name: "Mandala Pooja", item_description: "Mandala Pooja 2026 - amounts received individually" })
+      )
+    ).toBe("Amounts received individually");
+  });
+
   it("keeps a description that does not start with the item name", () => {
     expect(generalInvoiceNote(invoice({ item_name: "Mandala Pooja", item_description: "Hundi collection" }))).toBe(
       "Hundi collection"

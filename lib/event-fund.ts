@@ -54,7 +54,8 @@ export function generalInvoiceNote(invoice: EventFundInvoice): string | null {
   let text = invoice.item_description?.trim() ?? "";
   const itemName = invoice.item_name?.trim();
   if (text && itemName && text.toLowerCase().startsWith(itemName.toLowerCase())) {
-    const rest = text.slice(itemName.length).replace(/^\s*[-–—:]\s*/, "");
+    // "Mandala Pooja 2026 - …" → "…": drop the year that often follows the item name too.
+    const rest = text.slice(itemName.length).replace(/^\s*(?:\d{4}\b)?\s*[-–—:]?\s*/, "");
     if (rest) text = rest;
   }
   if (text) return text.charAt(0).toUpperCase() + text.slice(1);
