@@ -39,6 +39,8 @@ export const CONTRIBUTION_FOLLOW_UP_DAY = 25;
 // and are intentionally not merged here.
 export const ARCHANAI_ITEM_NAMES = ["Archanai", "அர்ச்சனை"];
 export const ABHISHEGAM_ITEM_NAMES = ["Abishegam"];
+// Temple fee for a special pooja or function (e.g. an Ayyappan maalai).
+export const SPECIAL_FUNCTION_ITEM_NAMES = ["Special Function Fee"];
 // Catch-all invoice item name for miscellaneous income (e.g. from the
 // "General" customer) that doesn't fit the other named categories.
 export const OTHERS_ITEM_NAMES = ["Others"];

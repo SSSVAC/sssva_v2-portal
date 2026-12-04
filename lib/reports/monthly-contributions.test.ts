@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   buildContributionListRows,
+  bucketOtherCollectionsByMonth,
   buildMonthlyContributionRows,
   contributionStatus,
   contributionYearMonths,
   currentDayOfMonth,
   currentMonthKey,
   isFutureMonth,
+  otherCollectionKeyFor,
   summariseMonth,
   type ContributionInvoice
 } from "./monthly-contributions";
@@ -204,5 +206,33 @@ describe("buildContributionListRows", () => {
     expect(rows.map((row) => row.memberName)).toEqual(["Anand", "Bhuvana"]);
     expect(rows[0].amounts["2026-03"]).toBe(200);
     expect(rows[1].amounts["2026-01"]).toBe(500);
+  });
+});
+
+describe("bucketOtherCollectionsByMonth", () => {
+  it("totals Archanai, Abishegam and Special Function Fee per month", () => {
+    const totals = bucketOtherCollectionsByMonth(
+      [
+        { item_name: "Archanai", total: 20, date: "2026-12-01" },
+        { item_name: "அர்ச்சனை", total: 40, date: "2026-12-02" },
+        { item_name: "Abishegam", total: 200, date: "2026-12-04" },
+        { item_name: "Special Function Fee", total: 100, date: "2026-12-04" },
+        { item_name: "Abishegam", total: 20, date: "2026-11-24" },
+        { item_name: "Donations and/or Sponsorships", total: 500, date: "2026-12-01" },
+        { item_name: "Archanai", total: 20, date: "2026-10-01" },
+        { item_name: "Archanai", total: 20, date: null }
+      ],
+      new Set(["2026-11", "2026-12"])
+    );
+
+    expect(totals).toEqual({
+      "2026-12": { archanai: 60, abhishegam: 200, specialFunction: 100 },
+      "2026-11": { archanai: 0, abhishegam: 20, specialFunction: 0 }
+    });
+  });
+
+  it("does not count Varushabishegam as Abishegam", () => {
+    expect(otherCollectionKeyFor("Varushabishegam")).toBeNull();
+    expect(otherCollectionKeyFor("Abishegam")).toBe("abhishegam");
   });
 });

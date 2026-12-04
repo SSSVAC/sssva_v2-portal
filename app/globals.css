@@ -3926,3 +3926,18 @@ input[type="checkbox"] {
   background: var(--surface-2);
   font-weight: 650;
 }
+
+/* Heading for the month's Archanai / Abishegam / fee totals, under the
+   contributions list in the same printable section. */
+.contribution-list-subhead {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
