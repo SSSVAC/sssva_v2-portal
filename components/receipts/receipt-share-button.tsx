@@ -11,6 +11,8 @@ type ReceiptShareButtonProps = {
   receipt: ReceiptMessageInput;
   /** The donor's phone from Zoho; without one WhatsApp asks who to send to. */
   phone?: string | null;
+  /** Button text; the register's narrow column uses the default. */
+  label?: string;
 };
 
 // A receipt is something the donor keeps, so the link outlives a report
@@ -27,7 +29,7 @@ function oneYearAhead() {
  * Tamil + English message carrying the link. Admin only, like every share
  * link: the API refuses anyone else.
  */
-export function ReceiptShareButton({ id, receipt, phone }: ReceiptShareButtonProps) {
+export function ReceiptShareButton({ id, receipt, phone, label = "WhatsApp" }: ReceiptShareButtonProps) {
   const { showToast } = useToast();
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -73,7 +75,7 @@ export function ReceiptShareButton({ id, receipt, phone }: ReceiptShareButtonPro
         title="Send on WhatsApp"
       >
         <MessageCircle size={14} />
-        {creating ? "…" : "WhatsApp"}
+        {creating ? "…" : label}
       </button>
 
       {message && (

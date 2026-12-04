@@ -180,6 +180,8 @@ A share link is the same `guest_passes` row with `scope_path` set, so revocation
 
 A donor's receipt (`/receipts/[id]`, where id is the Zoho invoice id) is sent as a share link pinned to that one path. The Receipt Register's WhatsApp button creates it, valid for a year. Receipts differ from reports in one way: **an unscoped guest code must not open them**. `guestCanAccessPath` lets a null `scope_path` through everywhere, and that would turn an old guest code into a way to list every donor's receipt. So the page checks `guestCanSeeReceipt(scopePath, id)`, which needs an exact scope match. A guest never sees a draft or deleted receipt. The page and its preview card show the name, purpose and amount (the card shows only the receipt number), never phone, email or address.
 
+The receipt is drawn by one component, `components/receipts/receipt-card.tsx`, used by both the single page and the batch print (`/receipts/print?year=&month=`, staff only, two to an A4 page). That way a printed receipt and a shared one can't drift apart. Purpose wording for donors goes through `receiptPurpose()` (e.g. "Donations and/or Sponsorships" → "Monthly Donations"). There are two ways to send a receipt. **Share on WhatsApp** renders the card to a PNG and hands it to the phone's share sheet, so the donor gets the receipt itself, no link. On a computer it downloads the image instead. **Send link** (admins) creates the pinned share link described above.
+
 Writes are staff-only everywhere: `/api/functions/[entity]` and `/api/guest-passes` both reject a guest with a 403 before touching anything, and `requireStaffViewer()` bounces them out of staff pages to `/functions` rather than to the login page — they are signed in, just not to that.
 
 ## Auth & authorization
