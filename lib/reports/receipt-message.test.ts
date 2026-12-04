@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountInWords, buildReceiptMessage, receiptWhatsAppUrl } from "./receipt-message";
+import { amountInWords, buildReceiptMessage, receiptPurpose, receiptWhatsAppUrl } from "./receipt-message";
 
 describe("amountInWords", () => {
   it("writes amounts the way a receipt does", () => {
@@ -55,5 +55,25 @@ describe("receiptWhatsAppUrl", () => {
   it("falls back to WhatsApp's contact picker", () => {
     expect(receiptWhatsAppUrl(null, "Hi there")).toBe("https://wa.me/?text=Hi%20there");
     expect(receiptWhatsAppUrl("044 2345 6789", "Hi")).toBe("https://wa.me/?text=Hi");
+  });
+});
+
+describe("receiptPurpose", () => {
+  it("names the monthly donation item the way donors know it", () => {
+    expect(receiptPurpose("Donations and/or Sponsorships")).toBe("Monthly Donations");
+    expect(receiptPurpose(" donations AND/OR sponsorships ")).toBe("Monthly Donations");
+  });
+
+  it("leaves every other item alone", () => {
+    expect(receiptPurpose("Abishegam")).toBe("Abishegam");
+    expect(receiptPurpose("Donations")).toBe("Donations");
+  });
+
+  it("is used in the WhatsApp message", () => {
+    const message = buildReceiptMessage(
+      { number: "DR-1", date: null, donor: "A", purpose: "Donations and/or Sponsorships", total: 500 },
+      "u"
+    );
+    expect(message).toContain("/ For: Monthly Donations");
   });
 });

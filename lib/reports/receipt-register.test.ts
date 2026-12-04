@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkNumbering,
   formatReceiptNumber,
+  receiptBatchRange,
   receiptSequence,
   registerStatus,
   sortRegisterRows,
@@ -145,5 +146,27 @@ describe("toRanges and sortRegisterRows", () => {
       invoice({ invoice_number: "DR-000765", zoho_invoice_id: "c" })
     ].map(toRegisterRow);
     expect(sortRegisterRows(rows).map((row) => row.id)).toEqual(["c", "a", "b"]);
+  });
+});
+
+describe("receiptBatchRange", () => {
+  const today = new Date(2026, 11, 4);
+
+  it("covers one month, to its last day", () => {
+    expect(receiptBatchRange("2026", "02", today)).toEqual({ from: "2026-02-01", to: "2026-02-28", label: "Feb 2026" });
+    expect(receiptBatchRange("2028", "02", today).to).toBe("2028-02-29");
+    expect(receiptBatchRange("2026", "12", today).to).toBe("2026-12-31");
+  });
+
+  it("covers a whole year for 'all' or no month", () => {
+    expect(receiptBatchRange("2025", "all", today)).toEqual({ from: "2025-01-01", to: "2025-12-31", label: "2025" });
+    expect(receiptBatchRange("2025", undefined, today).label).toBe("2025");
+  });
+
+  it("falls back to the current month for anything malformed", () => {
+    expect(receiptBatchRange(undefined, undefined, today).label).toBe("Dec 2026");
+    expect(receiptBatchRange("all", "05", today).label).toBe("Dec 2026");
+    expect(receiptBatchRange("20x6'", "05", today).label).toBe("Dec 2026");
+    expect(receiptBatchRange("2026", "13", today).label).toBe("2026");
   });
 });
