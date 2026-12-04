@@ -7,6 +7,7 @@
 
 export type RegisterInvoice = {
   zoho_invoice_id: string;
+  customer_id?: string | null;
   invoice_number: string | null;
   date: string | null;
   customer_name: string | null;
@@ -43,6 +44,8 @@ export type RegisterRow = {
   total: number;
   received: number;
   status: RegisterStatus;
+  /** The donor's phone from Zoho, for the WhatsApp button. Staff only. */
+  phone?: string | null;
 };
 
 /** Void, draft and deleted receipts: kept in the register, left out of the totals. */

@@ -176,6 +176,10 @@ A share link is the same `guest_passes` row with `scope_path` set, so revocation
 
 `getViewer()` reads the pass with `select("*")` rather than naming `scope_path`. Naming it would make the query, and therefore **every existing guest session**, fail outright on a deployment where the migration hasn't run yet; with `*` the column is simply absent and the pass falls back to unscoped.
 
+### Receipt links
+
+A donor's receipt (`/receipts/[id]`, where id is the Zoho invoice id) is sent as a share link pinned to that one path. The Receipt Register's WhatsApp button creates it, valid for a year. Receipts differ from reports in one way: **an unscoped guest code must not open them**. `guestCanAccessPath` lets a null `scope_path` through everywhere, and that would turn an old guest code into a way to list every donor's receipt. So the page checks `guestCanSeeReceipt(scopePath, id)`, which needs an exact scope match. A guest never sees a draft or deleted receipt. The page and its preview card show the name, purpose and amount (the card shows only the receipt number), never phone, email or address.
+
 Writes are staff-only everywhere: `/api/functions/[entity]` and `/api/guest-passes` both reject a guest with a 403 before touching anything, and `requireStaffViewer()` bounces them out of staff pages to `/functions` rather than to the login page — they are signed in, just not to that.
 
 ## Auth & authorization

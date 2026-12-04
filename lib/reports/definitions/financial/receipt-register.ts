@@ -1,5 +1,7 @@
 import { ReceiptRegister } from "@/components/receipt-register";
 import type { ReportDefinition, ReportLoaderContext } from "@/lib/reports/types";
+import { getAllCustomers } from "@/lib/reports/shared-queries";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import {
   sortRegisterRows,
   toRegisterRow,
@@ -9,45 +11,50 @@ import {
 
 type Props = {
   rows: RegisterRow[];
+  /** Admins get a WhatsApp button per receipt: it creates a share link. */
+  canSend?: boolean;
   initialYear?: string;
   initialMonth?: string;
 };
 
-// Supabase returns at most 1,000 rows a request; the register needs them all.
-const PAGE_SIZE = 1000;
-
 const REGISTER_COLUMNS =
-  "zoho_invoice_id, invoice_number, date, customer_name, item_name, item_description, total, balance, status, archived_at";
+  "zoho_invoice_id, customer_id, invoice_number, date, customer_name, item_name, item_description, total, balance, status, archived_at";
 
-// Archived receipts are included on purpose: the sync archives a receipt
-// that has been deleted in Zoho, and a book of record has to show it.
+// Every receipt, in slices (see fetchAllRows). Archived receipts are
+// included on purpose: the sync archives a receipt that has been deleted in
+// Zoho, and a book of record has to show it.
 async function fetchAllReceipts(supabase: ReportLoaderContext["supabase"]) {
-  const receipts: RegisterInvoice[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
+  const { rows, error } = await fetchAllRows<RegisterInvoice>((from, to) =>
+    supabase
       .from("zoho_invoices")
       .select(REGISTER_COLUMNS)
       .order("zoho_invoice_id")
-      .range(from, from + PAGE_SIZE - 1)
-      .returns<RegisterInvoice[]>();
-    if (error) throw error;
-    receipts.push(...(data ?? []));
-    if (!data || data.length < PAGE_SIZE) break;
-  }
-  return receipts;
+      .range(from, to)
+      .returns<RegisterInvoice[]>()
+  );
+  // A partial register would look complete; fail loudly instead.
+  if (error) throw error;
+  return rows;
 }
 
 // Staff only: not in the guest scope, and a guest gets nothing even if they
 // somehow reach it. The register lists every donor by name.
-async function loadReceiptRegister({ supabase, searchParams, isGuest }: ReportLoaderContext): Promise<Props> {
+async function loadReceiptRegister({ supabase, searchParams, isGuest, isAdmin }: ReportLoaderContext): Promise<Props> {
   if (isGuest) return { rows: [] };
 
-  const receipts = await fetchAllReceipts(supabase);
+  const [receipts, customers] = await Promise.all([fetchAllReceipts(supabase), getAllCustomers(supabase)]);
+  const phoneById = new Map(customers.map((customer) => [customer.zoho_customer_id, customer.phone]));
   const year = searchParams.year;
   const month = searchParams.month;
 
   return {
-    rows: sortRegisterRows(receipts.map(toRegisterRow)),
+    rows: sortRegisterRows(
+      receipts.map((receipt) => ({
+        ...toRegisterRow(receipt),
+        phone: receipt.customer_id ? (phoneById.get(receipt.customer_id) ?? null) : null
+      }))
+    ),
+    canSend: isAdmin === true,
     initialYear: year && (/^\d{4}$/.test(year) || year === "all") ? year : undefined,
     initialMonth: month && (/^(0[1-9]|1[0-2])$/.test(month) || month === "all") ? month : undefined
   };
