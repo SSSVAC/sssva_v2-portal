@@ -7,14 +7,20 @@ import { getAllCustomers, getLastNMonths } from "@/lib/reports/shared-queries";
 import { DONATION_ITEM_NAME } from "@/lib/reports/constants";
 import { isMonthKey } from "@/lib/auth/guest-scope";
 import {
+  bucketOtherCollectionsByMonth,
   buildContributionListRows,
+  OTHER_COLLECTION_ITEM_NAMES,
   type ContributionInvoice,
-  type ContributionListRow
+  type ContributionListRow,
+  type OtherCollectionInvoice,
+  type OtherCollectionTotals
 } from "@/lib/reports/monthly-contributions";
 
 type Props = {
   months: ContributionListMonth[];
   rows: ContributionListRow[];
+  /** Archanai / Abishegam / Special Function Fee totals per month key. */
+  otherCollections: Record<string, OtherCollectionTotals>;
   initialMonth?: string;
 };
 
@@ -45,28 +51,41 @@ async function loadMonthlyContributionsList({
   isGuest
 }: ReportLoaderContext): Promise<Props> {
   const guestMonth = isGuest && isMonthKey(searchParams.month) ? searchParams.month : null;
-  if (isGuest && !guestMonth) return { months: [], rows: [] };
+  if (isGuest && !guestMonth) return { months: [], rows: [], otherCollections: {} };
 
   const months = guestMonth
     ? [monthOption(guestMonth)]
     : getLastNMonths(MONTHS_SHOWN).map((month) => ({ ...month, short: month.label }));
   const rangeEnd = guestMonth ? nextMonthStart(guestMonth) : "9999-12-31";
 
-  const [customers, { data: invoices }] = await Promise.all([
+  const rangeStart = `${months[0].key}-01`;
+
+  const [customers, { data: invoices }, { data: otherInvoices }] = await Promise.all([
     getAllCustomers(supabase),
     supabase
       .from("zoho_invoices")
       .select("customer_id, customer_name, total, date")
       .is("archived_at", null)
       .ilike("item_name", `%${DONATION_ITEM_NAME}%`)
-      .gte("date", `${months[0].key}-01`)
+      .gte("date", rangeStart)
       .lt("date", rangeEnd)
-      .returns<ContributionInvoice[]>()
+      .returns<ContributionInvoice[]>(),
+    // Exact names are matched again in bucketOtherCollectionsByMonth.
+    supabase
+      .from("zoho_invoices")
+      .select("item_name, total, date")
+      .is("archived_at", null)
+      .in("item_name", OTHER_COLLECTION_ITEM_NAMES)
+      .gte("date", rangeStart)
+      .lt("date", rangeEnd)
+      .returns<OtherCollectionInvoice[]>()
   ]);
+  const monthKeys = new Set(months.map((month) => month.key));
 
   return {
     months,
     rows: buildContributionListRows(customers, invoices ?? [], months),
+    otherCollections: bucketOtherCollectionsByMonth(otherInvoices ?? [], monthKeys),
     initialMonth: months.some((month) => month.key === searchParams.month)
       ? searchParams.month
       : undefined

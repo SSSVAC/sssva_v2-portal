@@ -1,3 +1,8 @@
+import {
+  ABHISHEGAM_ITEM_NAMES,
+  ARCHANAI_ITEM_NAMES,
+  SPECIAL_FUNCTION_ITEM_NAMES
+} from "@/lib/reports/constants";
 import type { ReportCustomer } from "@/lib/reports/shared-queries";
 import { groupKeyFor } from "@/lib/silai-groups";
 
@@ -246,4 +251,57 @@ export function buildContributionListRows(
     }))
     .filter((row) => Object.values(row.amounts).some((amount) => amount > 0))
     .sort((a, b) => a.memberName.localeCompare(b.memberName));
+}
+
+/**
+ * Temple fees collected alongside the monthly contributions, shown as
+ * month totals under the contributions list.
+ */
+export const OTHER_COLLECTIONS = [
+  { key: "archanai", label: "Archanai", itemNames: ARCHANAI_ITEM_NAMES },
+  { key: "abhishegam", label: "Abishegam", itemNames: ABHISHEGAM_ITEM_NAMES },
+  { key: "specialFunction", label: "Special Function Fee", itemNames: SPECIAL_FUNCTION_ITEM_NAMES }
+] as const;
+
+export type OtherCollectionKey = (typeof OTHER_COLLECTIONS)[number]["key"];
+export type OtherCollectionTotals = Record<OtherCollectionKey, number>;
+
+export type OtherCollectionInvoice = {
+  item_name: string | null;
+  total: number | null;
+  date: string | null;
+};
+
+export const OTHER_COLLECTION_ITEM_NAMES = OTHER_COLLECTIONS.flatMap((collection) => [...collection.itemNames]);
+
+export function otherCollectionKeyFor(itemName: string | null): OtherCollectionKey | null {
+  if (!itemName) return null;
+  // Whole-name match: "Varushabishegam" contains "abishegam" but is the
+  // annual festival, not the regular abhishegam fee.
+  const normalized = itemName.trim().toLowerCase();
+  const match = OTHER_COLLECTIONS.find((collection) =>
+    collection.itemNames.some((name) => normalized === name.toLowerCase())
+  );
+  return match?.key ?? null;
+}
+
+/** Archanai / Abishegam / Special Function Fee totals per month key. */
+export function bucketOtherCollectionsByMonth(
+  invoices: OtherCollectionInvoice[],
+  monthKeys: Set<string>
+): Record<string, OtherCollectionTotals> {
+  const byMonth: Record<string, OtherCollectionTotals> = {};
+
+  invoices.forEach((invoice) => {
+    if (!invoice.date) return;
+    const monthKey = invoice.date.slice(0, 7);
+    if (!monthKeys.has(monthKey)) return;
+    const key = otherCollectionKeyFor(invoice.item_name);
+    if (!key) return;
+
+    const totals = (byMonth[monthKey] ??= { archanai: 0, abhishegam: 0, specialFunction: 0 });
+    totals[key] += Number(invoice.total ?? 0);
+  });
+
+  return byMonth;
 }

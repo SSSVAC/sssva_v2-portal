@@ -14,7 +14,11 @@ import {
   printReportSection,
   type ExportSection
 } from "@/lib/export";
-import type { ContributionListRow } from "@/lib/reports/monthly-contributions";
+import {
+  OTHER_COLLECTIONS,
+  type ContributionListRow,
+  type OtherCollectionTotals
+} from "@/lib/reports/monthly-contributions";
 
 export type ContributionListMonth = { key: string; label: string };
 
@@ -22,6 +26,8 @@ type Props = {
   /** Oldest first; the newest is the default selection. */
   months: ContributionListMonth[];
   rows: ContributionListRow[];
+  /** Archanai / Abishegam / Special Function Fee totals per month key. */
+  otherCollections: Record<string, OtherCollectionTotals>;
   initialMonth?: string;
 };
 
@@ -30,7 +36,7 @@ const PRINT_TARGET = "monthly-contributions-list";
 
 // Plain rows, not a table: on a phone each contribution is one name/address
 // block with the amount alongside, no column headers to decode or scroll.
-export function MonthlyContributionsList({ months, rows, initialMonth }: Props) {
+export function MonthlyContributionsList({ months, rows, otherCollections, initialMonth }: Props) {
   const setUrlParams = useUrlParamSetter();
   const [month, setMonth] = useState(initialMonth ?? months[months.length - 1]?.key ?? "");
   const [search, setSearch] = useState("");
@@ -64,6 +70,14 @@ export function MonthlyContributionsList({ months, rows, initialMonth }: Props) 
   }, [monthRows, search]);
 
   const total = visibleRows.reduce((sum, row) => sum + row.amount, 0);
+
+  // Month totals, not per person, so the name search doesn't filter them.
+  const otherRows = OTHER_COLLECTIONS.map((collection) => ({
+    key: collection.key,
+    label: collection.label,
+    amount: otherCollections[month]?.[collection.key] ?? 0
+  }));
+  const otherTotal = otherRows.reduce((sum, row) => sum + row.amount, 0);
   const fileSlug = `monthly-contributions-${month}`;
 
   const exportSections = (): ExportSection[] => [
@@ -74,7 +88,19 @@ export function MonthlyContributionsList({ months, rows, initialMonth }: Props) 
         ...visibleRows.map((row) => [row.memberName, row.address ?? "", formatCurrency(row.amount)]),
         ["Total", "", formatCurrency(total)]
       ]
-    }
+    },
+    ...(otherTotal > 0
+      ? [
+          {
+            title: `Archanai, Abishegam & Special Function Fee — ${monthLabel}`,
+            headers: ["Collection", "Amount"],
+            rows: [
+              ...otherRows.map((row) => [row.label, formatCurrency(row.amount)]),
+              ["Total", formatCurrency(otherTotal)]
+            ]
+          }
+        ]
+      : [])
   ];
 
   return (
@@ -131,6 +157,13 @@ export function MonthlyContributionsList({ months, rows, initialMonth }: Props) 
             {visibleRows.length} contribution{visibleRows.length === 1 ? "" : "s"}
           </div>
         </article>
+        <article className="metric-card">
+          <div className="metric-head">
+            <span>Archanai, Abishegam &amp; fees</span>
+          </div>
+          <div className="metric-value">{formatCurrency(otherTotal)}</div>
+          <div className="metric-sub">Collected in {monthLabel}</div>
+        </article>
       </div>
 
       <Section
@@ -159,6 +192,24 @@ export function MonthlyContributionsList({ months, rows, initialMonth }: Props) 
           <div className="empty-state">
             <p>No contributions recorded for {monthLabel}.</p>
           </div>
+        )}
+
+        {otherTotal > 0 && (
+          <>
+            <h3 className="contribution-list-subhead">Archanai, Abishegam &amp; Special Function Fee</h3>
+            <ul className="contribution-list">
+              {otherRows.map((row) => (
+                <li key={row.key} className="contribution-list-item">
+                  <span className="contribution-list-name">{row.label}</span>
+                  <span className="contribution-list-amount">{formatCurrency(row.amount)}</span>
+                </li>
+              ))}
+              <li className="contribution-list-item contribution-list-total">
+                <span className="contribution-list-name">Total</span>
+                <span className="contribution-list-amount">{formatCurrency(otherTotal)}</span>
+              </li>
+            </ul>
+          </>
         )}
       </Section>
     </div>
