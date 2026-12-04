@@ -39,6 +39,10 @@ export const CONTRIBUTION_FOLLOW_UP_DAY = 25;
 // and are intentionally not merged here.
 export const ARCHANAI_ITEM_NAMES = ["Archanai", "அர்ச்சனை"];
 export const ABHISHEGAM_ITEM_NAMES = ["Abishegam"];
+// The annual Varushabishegam festival. Its English name contains
+// "abishegam", so anything matching Abishegam by substring must rule these
+// out first.
+export const VARUSHABISHEGAM_ITEM_NAMES = ["Varushabishegam", "வருஷாபிஷேகம்"];
 // Temple fee for a special pooja or function (e.g. an Ayyappan maalai).
 export const SPECIAL_FUNCTION_ITEM_NAMES = ["Special Function Fee"];
 // Catch-all invoice item name for miscellaneous income (e.g. from the

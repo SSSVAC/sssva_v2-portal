@@ -1,6 +1,5 @@
 import {
   MonthlyReport,
-  type MonthlyIncomeCategory,
   type MonthlyIncomeRow,
   type MonthlyExpenseRow,
   type MonthlyBillRow
@@ -19,6 +18,7 @@ import {
 import type { Database } from "@/types/database";
 import { fetchBillPayments } from "@/lib/reports/bill-payments";
 import { isMonthKey } from "@/lib/auth/guest-scope";
+import { categorizeIncomeItemName } from "@/lib/reports/monthly-income";
 
 function monthEntry(key: string): DonationMonth {
   const [year, month] = key.split("-").map(Number);
@@ -58,21 +58,6 @@ type Props = {
   billRows: MonthlyBillRow[];
   initialMonth?: string;
 };
-
-// Archanai is checked before Abhishegam, and both before the general
-// donation match, since "Abishegam" and "Archanai" are unambiguous while
-// the donation item name is a looser catch-all.
-function categorizeIncomeItemName(itemName: string | null): MonthlyIncomeCategory | null {
-  if (!itemName) return null;
-  const normalized = itemName.toLowerCase();
-
-  if (ARCHANAI_ITEM_NAMES.some((name) => normalized.includes(name.toLowerCase()))) return "archanai";
-  if (ABHISHEGAM_ITEM_NAMES.some((name) => normalized.includes(name.toLowerCase()))) return "abhishegam";
-  if (normalized.includes(DONATION_ITEM_NAME.toLowerCase())) return "donations";
-  if (OTHERS_ITEM_NAMES.some((name) => normalized.includes(name.toLowerCase()))) return "others";
-
-  return null;
-}
 
 async function loadMonthlyReport({ supabase, searchParams, isGuest }: ReportLoaderContext): Promise<Props> {
   // A guest only ever arrives on a share link pinned to one month (the page
