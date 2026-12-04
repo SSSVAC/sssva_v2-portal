@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { Route } from "next";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Printer, Search } from "lucide-react";
 import { ReceiptShareButton } from "@/components/receipts/receipt-share-button";
 import { formatCurrency, formatDateOnly } from "@/lib/format";
 import { ExportMenu } from "@/components/ui/export-menu";
@@ -149,15 +150,27 @@ export function ReceiptRegister({ rows, canSend = false, initialYear, initialMon
     <div className="stack">
       <ReportToolbar
         actions={
-          <ExportMenu
-            label="Export"
-            onExportCsv={() => exportSectionsToCsv(`${fileSlug}.csv`, exportSections())}
-            onExportHtml={() =>
-              exportSectionsToHtml(`${fileSlug}.html`, `Receipt Register — ${periodLabel}`, exportSections())
-            }
-            onExportPdf={() => printReportSection(PRINT_TARGET)}
-            onExportImage={() => exportSectionToImage(PRINT_TARGET, `${fileSlug}.png`)}
-          />
+          <>
+            {year !== "all" && (
+              <Link
+                className="btn btn-secondary no-print"
+                href={`/receipts/print?year=${year}&month=${month}` as Route}
+                title="Every valid receipt of this period, two to an A4 page"
+              >
+                <Printer size={15} />
+                Print receipts
+              </Link>
+            )}
+            <ExportMenu
+              label="Export"
+              onExportCsv={() => exportSectionsToCsv(`${fileSlug}.csv`, exportSections())}
+              onExportHtml={() =>
+                exportSectionsToHtml(`${fileSlug}.html`, `Receipt Register — ${periodLabel}`, exportSections())
+              }
+              onExportPdf={() => printReportSection(PRINT_TARGET)}
+              onExportImage={() => exportSectionToImage(PRINT_TARGET, `${fileSlug}.png`)}
+            />
+          </>
         }
       >
         <FilterField label="Year">

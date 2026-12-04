@@ -4147,6 +4147,87 @@ input[type="checkbox"] {
     box-shadow: none;
     break-inside: avoid;
   }
+
+  /* The receipt carries its own temple header; the page's would repeat it. */
+  .page-header:has(~ .receipt-card),
+  .page-header:has(~ .receipt-batch) {
+    display: none;
+  }
+}
+
+/* Batch print (/receipts/print): receipts one after another on screen,
+   two to an A4 page on paper; each card's border is the cutting line. */
+.receipt-batch {
+  display: grid;
+  gap: 20px;
+}
+
+@media print {
+  .receipt-batch {
+    display: block;
+  }
+
+  .receipt-batch .receipt-card {
+    height: 128mm;
+    border-style: dashed;
+    padding: 4mm 8mm;
+    overflow: hidden;
+    border-radius: 0;
+  }
+
+  .receipt-batch .receipt-card:nth-child(odd) {
+    margin-bottom: 5mm;
+  }
+
+  .receipt-batch .receipt-card:nth-child(even) {
+    break-after: page;
+  }
+
+  .receipt-batch .receipt-head {
+    padding-bottom: 2mm;
+  }
+
+  .receipt-batch .receipt-temple {
+    margin-top: 0.5mm;
+    font-size: var(--fs-section);
+  }
+
+  .receipt-batch .receipt-temple-en {
+    margin-bottom: 1mm;
+    font-size: var(--fs-body);
+  }
+
+  .receipt-batch .receipt-title {
+    margin-top: 1.5mm;
+    padding: 2px 12px;
+  }
+
+  .receipt-batch .receipt-fields {
+    gap: 2mm 8mm;
+    margin: 3mm 0;
+  }
+
+  .receipt-batch .receipt-fields dd {
+    padding-bottom: 1mm;
+    font-size: var(--fs-body);
+  }
+
+  .receipt-batch .receipt-amount {
+    padding: 2mm 3mm;
+  }
+
+  .receipt-batch .receipt-amount-figure {
+    font-size: var(--fs-title);
+  }
+
+  .receipt-batch .receipt-amount-status {
+    margin-top: 1mm;
+  }
+
+  .receipt-batch .receipt-foot {
+    margin-top: 2.5mm;
+    line-height: 1.45;
+  }
 }
 
 /* WhatsApp receipt dialog: the message as it will be sent. */

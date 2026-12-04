@@ -1,5 +1,15 @@
 import { formatCurrency, formatDateOnly } from "@/lib/format";
 import { whatsAppLink } from "@/lib/reports/contribution-message";
+import { DONATION_ITEM_NAME } from "@/lib/reports/constants";
+
+// How an item reads on a receipt the donor keeps, where Zoho's item name
+// is bookkeeping wording. Exact (trimmed, case-blind) names only.
+const RECEIPT_PURPOSE_LABELS = new Map<string, string>([[DONATION_ITEM_NAME.toLowerCase(), "Monthly Donations"]]);
+
+/** "Donations and/or Sponsorships" -> "Monthly Donations"; anything else as is. */
+export function receiptPurpose(purpose: string) {
+  return RECEIPT_PURPOSE_LABELS.get(purpose.trim().toLowerCase()) ?? purpose;
+}
 
 const ONES = [
   "",
@@ -78,7 +88,7 @@ export function buildReceiptMessage(receipt: ReceiptMessageInput, url: string) {
     `ரசீது எண் / Receipt: ${receipt.number ?? "—"}`,
     ...(receipt.date ? [`தேதி / Date: ${formatDateOnly(receipt.date)}`] : []),
     `பெயர் / Name: ${receipt.donor}`,
-    `நோக்கம் / For: ${receipt.purpose}`,
+    `நோக்கம் / For: ${receiptPurpose(receipt.purpose)}`,
     `தொகை / Amount: ${formatCurrency(receipt.total)}`,
     "",
     "தங்கள் நன்கொடைக்கு நன்றி. / Thank you for your contribution.",

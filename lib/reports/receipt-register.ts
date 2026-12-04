@@ -214,3 +214,26 @@ export function toRanges(numbers: number[]): Array<[number, number]> {
 export function formatReceiptNumber(sequence: number, prefix = "DR-", width = 6) {
   return `${prefix}${String(sequence).padStart(width, "0")}`;
 }
+
+const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * The dates a batch of printed receipts covers: one month, or a whole year
+ * when month is "all" or missing. Anything malformed falls back to the
+ * current month rather than an unbounded query.
+ */
+export function receiptBatchRange(year: string | undefined, month: string | undefined, today = new Date()) {
+  if (!year || !/^\d{4}$/.test(year)) {
+    year = String(today.getFullYear());
+    month = String(today.getMonth() + 1).padStart(2, "0");
+  }
+  if (month && /^(0[1-9]|1[0-2])$/.test(month)) {
+    const lastDay = new Date(Number(year), Number(month), 0).getDate();
+    return {
+      from: `${year}-${month}-01`,
+      to: `${year}-${month}-${String(lastDay).padStart(2, "0")}`,
+      label: `${MONTH_LABELS[Number(month) - 1]} ${year}`
+    };
+  }
+  return { from: `${year}-01-01`, to: `${year}-12-31`, label: year };
+}
