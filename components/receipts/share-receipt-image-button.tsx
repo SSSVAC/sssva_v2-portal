@@ -18,32 +18,20 @@ async function receiptImage(target: string) {
   if (!element) throw new Error("Receipt not found on the page.");
   const { toBlob } = await import("html-to-image");
 
-  // The image is a paper receipt, so it is always drawn in the light theme.
-  // html-to-image copies each element's computed colours, so a viewer in
-  // dark mode would otherwise get pale text on the white background. Switch
-  // the page to light for the capture, then put back whatever it was.
-  const root = document.documentElement;
-  const theme = root.getAttribute("data-theme");
-  root.setAttribute("data-theme", "light");
-  try {
-    const width = element.offsetWidth;
-    const height = element.offsetHeight;
-    const blob = await toBlob(element, {
-      pixelRatio: 2,
-      backgroundColor: "#ffffff",
-      cacheBust: true,
-      width,
-      height,
-      // The card is centred with auto margins. Copied into the image, that
-      // margin pushes it off the right edge, so draw it flush.
-      style: { margin: "0", maxWidth: "none", boxShadow: "none" }
-    });
-    if (!blob) throw new Error("Could not make the receipt image.");
-    return blob;
-  } finally {
-    if (theme === null) root.removeAttribute("data-theme");
-    else root.setAttribute("data-theme", theme);
-  }
+  // The card is light in either theme (see .receipt-card in globals.css),
+  // so the image needs no theme switching.
+  const blob = await toBlob(element, {
+    pixelRatio: 2,
+    backgroundColor: "#ffffff",
+    cacheBust: true,
+    width: element.offsetWidth,
+    height: element.offsetHeight,
+    // The card is centred with auto margins. Copied into the image, that
+    // margin pushes it off the right edge, so draw it flush.
+    style: { margin: "0", maxWidth: "none", boxShadow: "none" }
+  });
+  if (!blob) throw new Error("Could not make the receipt image.");
+  return blob;
 }
 
 /**
