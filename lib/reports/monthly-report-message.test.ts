@@ -50,6 +50,16 @@ describe("buildMonthlyReportMessage", () => {
 
   it("leaves out a category with nothing in it", () => {
     expect(message()).not.toContain("Abhishegam");
+    expect(message()).not.toContain("Special Function Fee");
+  });
+
+  it("lists the Special Function Fee between Abhishegam and Others", () => {
+    const text = message({ incomeRows: [...INCOME, { category: "specialFunction", total: 300 }] });
+
+    expect(text).toContain("*Received:* ₹40,600");
+    expect(text).toContain("• Special Function Fee — ₹300");
+    expect(text.indexOf("• Archanai")).toBeLessThan(text.indexOf("• Special Function Fee"));
+    expect(text.indexOf("• Special Function Fee")).toBeLessThan(text.indexOf("• Others"));
   });
 
   it("adds bills to expenses to reach what went out", () => {

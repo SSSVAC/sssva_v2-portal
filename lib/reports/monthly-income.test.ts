@@ -10,6 +10,11 @@ describe("categorizeIncomeItemName", () => {
     expect(categorizeIncomeItemName("Others")).toBe("others");
   });
 
+  it("counts the Special Function Fee on its own line", () => {
+    expect(categorizeIncomeItemName("Special Function Fee")).toBe("specialFunction");
+    expect(categorizeIncomeItemName("special function fee")).toBe("specialFunction");
+  });
+
   it("does not count Varushabishegam as Abhishegam", () => {
     // The English name contains "abishegam"; the Tamil one does not, but
     // both are the annual festival, not the regular abhishegam fee.
@@ -20,7 +25,6 @@ describe("categorizeIncomeItemName", () => {
 
   it("leaves everything else out", () => {
     expect(categorizeIncomeItemName("Mandala Pooja")).toBeNull();
-    expect(categorizeIncomeItemName("Special Function Fee")).toBeNull();
     expect(categorizeIncomeItemName(null)).toBeNull();
   });
 });
