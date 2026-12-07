@@ -3994,6 +3994,21 @@ input[type="checkbox"] {
    prints on one A4 page. Text colours only: the brand hue stays on the
    buttons. */
 .receipt-card {
+  /* A receipt is paper: white in either theme, and in the shared image.
+     The card sets its own role tokens from the light ramp (the ramp never
+     changes with the theme), so everything inside reads light values. */
+  --surface: var(--n-0);
+  --surface-2: var(--n-50);
+  --border: var(--n-200);
+  --border-strong: var(--n-300);
+  --text: var(--n-800);
+  --text-strong: var(--n-900);
+  --text-secondary: var(--n-600);
+  --text-muted: var(--n-500);
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --danger-border: #fecaca;
+  color-scheme: light;
   max-width: 640px;
   margin: 0 auto;
   padding: 24px;
