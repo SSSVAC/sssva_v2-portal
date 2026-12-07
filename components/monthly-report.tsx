@@ -141,8 +141,9 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
   const totalDonations = sumTotals(monthIncomeRows.filter((row) => row.category === "donations"));
   const totalArchanai = sumTotals(monthIncomeRows.filter((row) => row.category === "archanai"));
   const totalAbhishegam = sumTotals(monthIncomeRows.filter((row) => row.category === "abhishegam"));
+  const totalSpecialFunction = sumTotals(monthIncomeRows.filter((row) => row.category === "specialFunction"));
   const totalOthers = sumTotals(monthIncomeRows.filter((row) => row.category === "others"));
-  const totalReceived = totalDonations + totalArchanai + totalAbhishegam + totalOthers;
+  const totalReceived = totalDonations + totalArchanai + totalAbhishegam + totalSpecialFunction + totalOthers;
 
   const totalExpenses = sumTotals(monthExpenseRows);
   const totalBills = sumTotals(monthBillRows);
@@ -163,6 +164,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
     ["Monthly Donations", formatCurrency(totalDonations)],
     ["Archanai", formatCurrency(totalArchanai)],
     ["Abhishegam", formatCurrency(totalAbhishegam)],
+    ["Special Function Fee", formatCurrency(totalSpecialFunction)],
     ["Others", formatCurrency(totalOthers)],
     ["Expenses", formatCurrency(totalExpenses)],
     ["Bills", formatCurrency(totalBills)],
@@ -175,6 +177,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
     ["Monthly Donations", formatCurrency(totalDonations)],
     ["Archanai", formatCurrency(totalArchanai)],
     ["Abhishegam", formatCurrency(totalAbhishegam)],
+    ["Special Function Fee", formatCurrency(totalSpecialFunction)],
     ["Others", formatCurrency(totalOthers)],
     ["Total Received", formatCurrency(totalReceived)]
   ];
@@ -423,6 +426,12 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
                 <td>{INCOME_CATEGORY_LABELS.abhishegam}</td>
                 <td data-label="Amount" className="num">
                   {formatCurrency(totalAbhishegam)}
+                </td>
+              </tr>
+              <tr className={totalSpecialFunction === 0 ? "print-hide" : undefined}>
+                <td>{INCOME_CATEGORY_LABELS.specialFunction}</td>
+                <td data-label="Amount" className="num">
+                  {formatCurrency(totalSpecialFunction)}
                 </td>
               </tr>
               <tr className={totalOthers === 0 ? "print-hide" : undefined}>

@@ -3,22 +3,24 @@ import {
   ARCHANAI_ITEM_NAMES,
   DONATION_ITEM_NAME,
   OTHERS_ITEM_NAMES,
+  SPECIAL_FUNCTION_ITEM_NAMES,
   VARUSHABISHEGAM_ITEM_NAMES
 } from "@/lib/reports/constants";
 
 /**
- * The four buckets the Monthly Report splits income into, and what each is
+ * The buckets the Monthly Report splits income into, and what each is
  * called on screen, in an export and in a WhatsApp message.
  *
  * Here rather than in the report component so the message builder can label
  * a category without importing the component that renders it.
  */
-export type MonthlyIncomeCategory = "donations" | "archanai" | "abhishegam" | "others";
+export type MonthlyIncomeCategory = "donations" | "archanai" | "abhishegam" | "specialFunction" | "others";
 
 export const INCOME_CATEGORY_LABELS: Record<MonthlyIncomeCategory, string> = {
   donations: "Monthly Donations",
   archanai: "Archanai",
   abhishegam: "Abhishegam",
+  specialFunction: "Special Function Fee",
   others: "Others"
 };
 
@@ -26,6 +28,7 @@ export const INCOME_CATEGORY_ORDER: MonthlyIncomeCategory[] = [
   "donations",
   "archanai",
   "abhishegam",
+  "specialFunction",
   "others"
 ];
 
@@ -50,6 +53,7 @@ export function categorizeIncomeItemName(itemName: string | null): MonthlyIncome
   if (includesAny(normalized, VARUSHABISHEGAM_ITEM_NAMES)) return null;
   if (includesAny(normalized, ARCHANAI_ITEM_NAMES)) return "archanai";
   if (includesAny(normalized, ABHISHEGAM_ITEM_NAMES)) return "abhishegam";
+  if (includesAny(normalized, SPECIAL_FUNCTION_ITEM_NAMES)) return "specialFunction";
   if (normalized.includes(DONATION_ITEM_NAME.toLowerCase())) return "donations";
   if (includesAny(normalized, OTHERS_ITEM_NAMES)) return "others";
 

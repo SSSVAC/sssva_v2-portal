@@ -12,6 +12,7 @@ import {
   ARCHANAI_ITEM_NAMES,
   ABHISHEGAM_ITEM_NAMES,
   OTHERS_ITEM_NAMES,
+  SPECIAL_FUNCTION_ITEM_NAMES,
   MONTHLY_REPORT_MONTHS_SHOWN,
   MONTHLY_REPORT_EXCLUDED_ACCOUNTS
 } from "@/lib/reports/constants";
@@ -75,7 +76,10 @@ async function loadMonthlyReport({ supabase, searchParams, isGuest }: ReportLoad
   // Staff see everything from the first month shown onward; a guest's range
   // is closed at the end of their month.
   const rangeEnd = guestMonth ? nextMonthStart(guestMonth) : "9999-12-31";
-  const incomeItemNamePatterns = [DONATION_ITEM_NAME, ...ARCHANAI_ITEM_NAMES, ...ABHISHEGAM_ITEM_NAMES, ...OTHERS_ITEM_NAMES];
+  const incomeItemNamePatterns = [DONATION_ITEM_NAME, ...ARCHANAI_ITEM_NAMES, ...ABHISHEGAM_ITEM_NAMES,
+    ...SPECIAL_FUNCTION_ITEM_NAMES,
+    ...OTHERS_ITEM_NAMES
+  ];
 
   const [{ data: incomeInvoices }, { data: expenses }, { data: bills }] = await Promise.all([
     supabase
