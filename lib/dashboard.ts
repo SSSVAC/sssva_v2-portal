@@ -16,7 +16,7 @@ export const INCOME_CATEGORY_LABEL: Record<IncomeCategory, string> = {
   abhishegam: "Abhishegam",
   silai: "Silai fund",
   events: "Festivals & events",
-  other: "Other"
+  other: "Other offerings"
 };
 
 // Zoho item names of the annual functions that have their own event report.

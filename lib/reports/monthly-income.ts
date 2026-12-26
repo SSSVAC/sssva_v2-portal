@@ -21,7 +21,7 @@ export const INCOME_CATEGORY_LABELS: Record<MonthlyIncomeCategory, string> = {
   archanai: "Archanai",
   abhishegam: "Abhishegam",
   specialFunction: "Special Function Fee",
-  others: "Others"
+  others: "Other Offerings"
 };
 
 export const INCOME_CATEGORY_ORDER: MonthlyIncomeCategory[] = [

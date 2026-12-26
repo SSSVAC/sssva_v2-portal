@@ -265,6 +265,26 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["zoho_bill_payments"]["Insert"]>;
         Relationships: [];
       };
+      zoho_account_months: {
+        Row: {
+          account_id: string;
+          account_name: string;
+          month: string;
+          net_change: number;
+          opening_entry: number;
+          synced_at: string;
+        };
+        Insert: {
+          account_id: string;
+          account_name: string;
+          month: string;
+          net_change: number;
+          opening_entry: number;
+          synced_at: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["zoho_account_months"]["Insert"]>;
+        Relationships: [];
+      };
       event_functions: {
         Row: {
           id: string;

@@ -5,6 +5,9 @@ import { formatCurrency } from "@/lib/format";
 import { Search } from "lucide-react";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { Section } from "@/components/ui/section";
+import { FilterField, ReportToolbar } from "@/components/ui/report-toolbar";
+import { DONATION_MONTH_OPTIONS } from "@/lib/reports/constants";
+import { useUrlParamSetter } from "@/lib/reports/use-url-param";
 import { SortableTh, type SortDirection } from "@/components/sortable-th";
 import {
   exportSectionsToCsv,
@@ -29,15 +32,46 @@ export type DonorDonationRow = {
 type MonthlyDonationsReportProps = {
   months: DonationMonth[];
   donors: DonorDonationRow[];
+  initialMonthCount: number;
 };
 
 const NAME_SORT_KEY = "name";
 const TOTAL_SORT_KEY = "total";
 
-export function MonthlyDonationsReport({ months, donors }: MonthlyDonationsReportProps) {
+export function MonthlyDonationsReport({
+  months: allMonths,
+  donors: allDonors,
+  initialMonthCount
+}: MonthlyDonationsReportProps) {
+  const [monthCount, setMonthCount] = useState(initialMonthCount);
+  const setUrlParams = useUrlParamSetter();
   const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useState<string>(NAME_SORT_KEY);
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [sortKey, setSortKey] = useState<string>(TOTAL_SORT_KEY);
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+
+  // The loader sends the longest period; a shorter one is its latest months,
+  // with each member's total recounted over just those.
+  const months = useMemo(() => allMonths.slice(-monthCount), [allMonths, monthCount]);
+  const donors = useMemo(
+    () =>
+      allDonors.map((donor) => ({
+        ...donor,
+        total: months.reduce((sum, month) => sum + (donor.amounts[month.key] ?? 0), 0)
+      })),
+    [allDonors, months]
+  );
+
+  const handleMonthCountChange = (count: number) => {
+    setMonthCount(count);
+    setUrlParams({ months: String(count) });
+
+    // Don't stay sorted by a month that is no longer on the page.
+    const stillShown = allMonths.slice(-count).some((month) => month.key === sortKey);
+    if (sortKey !== NAME_SORT_KEY && sortKey !== TOTAL_SORT_KEY && !stillShown) {
+      setSortKey(TOTAL_SORT_KEY);
+      setSortDirection("desc");
+    }
+  };
 
   const sortedDonors = useMemo(() => {
     const filtered = donors.filter((donor) => !search || donor.donorName.toLowerCase().includes(search.toLowerCase()));
@@ -55,7 +89,8 @@ export function MonthlyDonationsReport({ months, donors }: MonthlyDonationsRepor
       setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"));
     } else {
       setSortKey(key);
-      setSortDirection("asc");
+      // Names read A–Z first; amounts read largest first.
+      setSortDirection(key === NAME_SORT_KEY ? "asc" : "desc");
     }
   };
 
@@ -94,6 +129,23 @@ export function MonthlyDonationsReport({ months, donors }: MonthlyDonationsRepor
 
   return (
     <div className="stack">
+      <ReportToolbar>
+        <FilterField label="Period">
+          <select
+            className="select"
+            aria-label="Period"
+            value={monthCount}
+            onChange={(event) => handleMonthCountChange(Number(event.target.value))}
+          >
+            {DONATION_MONTH_OPTIONS.map((count) => (
+              <option key={count} value={count}>
+                Last {count} months
+              </option>
+            ))}
+          </select>
+        </FilterField>
+      </ReportToolbar>
+
       <div className="metric-grid" aria-label="Monthly donations summary">
         <article className="metric-card" data-emphasis="lead">
           <div className="metric-head">

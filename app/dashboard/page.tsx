@@ -136,7 +136,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     <AppShell viewer={viewerChrome(viewer)} crumbs={[{ label: "Overview" }]}>
       <PageHeader
         title="Overview"
-        description={`Money in and out for ${monthName}, member dues and the Silai fund, from Zoho Books.`}
+        description={`Donations and expenses for ${monthName}, member dues and the Silai fund, from Zoho Books.`}
         actions={<SyncForm />}
       />
 
@@ -171,7 +171,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <section className="metric-grid" aria-label={`Key figures for ${monthName}`}>
           <article className="metric-card" data-emphasis="lead">
             <div className="metric-head">
-              <span>Income · {monthName}</span>
+              <span>Donations · {monthName}</span>
               <HandCoins size={16} />
             </div>
             <div className="metric-value">{formatCurrency(current.income)}</div>
@@ -184,22 +184,22 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
           <article className="metric-card">
             <div className="metric-head">
-              <span>Spending · {monthName}</span>
+              <span>Expenses · {monthName}</span>
               <Landmark size={16} />
             </div>
             <div className="metric-value">{formatCurrency(current.spending)}</div>
             <div className="metric-sub">
-              Expenses and bills · {lastMonthName} {formatCurrency(previous.spending)}
+              Including bills · {lastMonthName} {formatCurrency(previous.spending)}
             </div>
           </article>
 
           <article className="metric-card" data-state={net >= 0 ? "positive" : "critical"}>
             <div className="metric-head">
-              <span>Net this month</span>
+              <span>Balance this month</span>
               <PiggyBank size={16} />
             </div>
             <div className="metric-value">{formatCurrency(net)}</div>
-            <div className="metric-sub">{net >= 0 ? "Income covers spending" : "Spending is ahead of income"}</div>
+            <div className="metric-sub">{net >= 0 ? "Donations cover the expenses" : "Expenses are more than donations"}</div>
           </article>
 
           <article
@@ -223,7 +223,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <div className="dashboard-grid">
           <section className="panel">
             <div className="panel-head">
-              <h2>Income vs spending</h2>
+              <h2>Donations and expenses</h2>
               <span className="muted">Last {TREND_MONTHS} months</span>
             </div>
             <IncomeSpendingChart data={flow} />
@@ -232,7 +232,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <div className="dashboard-side">
             <section className="panel">
               <div className="panel-head">
-                <h2>Income by source</h2>
+                <h2>Donations &amp; offerings</h2>
                 <span className="muted">Last {TREND_MONTHS} months</span>
               </div>
               {incomeMix.length > 0 ? (
@@ -253,7 +253,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 </ul>
               ) : (
                 <div className="empty-state">
-                  <p>No income recorded in this period.</p>
+                  <p>No donations recorded in this period.</p>
                 </div>
               )}
             </section>

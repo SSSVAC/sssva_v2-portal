@@ -24,6 +24,9 @@ export const FUND_MINIMUM_AMOUNT = 3000;
 // same case-insensitive/contains way as FUND_ITEM_NAMES.
 export const DONATION_ITEM_NAME = "Donations and/or Sponsorships";
 export const DONATION_MONTHS_SHOWN = 5;
+// Periods the Member Monthly Donation report offers. None may be longer than
+// DONATION_MONTHS_SHOWN, which is how many months its loader fetches.
+export const DONATION_MONTH_OPTIONS = [3, DONATION_MONTHS_SHOWN];
 
 // What a member is expected to give each month. A month at or above this is
 // settled (green), anything above zero is short (yellow), nothing is unpaid

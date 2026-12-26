@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isGeneralCustomerName } from "@/lib/reports/constants";
+import type { ZohoAccountLedger } from "@/lib/zoho/account-months";
 
 const TokenResponse = z.object({
   access_token: z.string(),
@@ -43,7 +44,13 @@ const PageContext = z.object({
   has_more_page: z.boolean().optional()
 });
 
-type ZohoListResource = "contacts" | "invoices" | "expenses" | "bills";
+type ZohoListResource =
+  | "contacts"
+  | "invoices"
+  | "expenses"
+  | "bills"
+  | "bankaccounts"
+  | "chartofaccounts/transactions";
 const DEFAULT_CUSTOMER_DETAIL_CONCURRENCY = 4;
 const CUSTOMER_DETAIL_MAX_ATTEMPTS = 3;
 const DEFAULT_INVOICE_DETAIL_CONCURRENCY = 4;
@@ -560,10 +567,40 @@ export async function fetchZohoExpenseDetail(accessToken: string, expenseId: str
   return null;
 }
 
+/**
+ * Every bank and cash account with its full transaction list. Zoho's account
+ * list only knows today's balance, so past month-ends have to be added up
+ * from the transactions. Costs one call per account plus one per extra 200
+ * transactions; accounts are read one at a time to stay gentle on the limit.
+ */
+export async function fetchZohoAccountLedgers(accessToken: string): Promise<ZohoAccountLedger[]> {
+  const payload = await fetchZohoList(accessToken, "bankaccounts");
+  const accounts = payload.bankaccounts as Record<string, unknown>[];
+  const ledgers: ZohoAccountLedger[] = [];
+
+  for (const account of accounts) {
+    const accountId = optionalStringField(account, "account_id");
+    if (!accountId) throw new Error("Zoho bank account without an id");
+
+    const transactions = await fetchZohoList(accessToken, "chartofaccounts/transactions", undefined, {
+      account_id: accountId
+    });
+    ledgers.push({
+      accountId,
+      accountName: optionalStringField(account, "account_name") ?? "Unnamed account",
+      currentBalance: Number(account.current_balance ?? 0),
+      transactions: transactions["chartofaccounts/transactions"] as Record<string, unknown>[]
+    });
+  }
+
+  return ledgers;
+}
+
 async function fetchZohoList(
   accessToken: string,
   resource: ZohoListResource,
-  limit?: number
+  limit?: number,
+  params: Record<string, string> = {}
 ) {
   const booksBaseUrl = getEnv(
     "ZOHO_BOOKS_BASE_URL",
@@ -582,6 +619,7 @@ async function fetchZohoList(
     url.searchParams.set("organization_id", organizationId);
     url.searchParams.set("per_page", String(perPage));
     url.searchParams.set("page", String(page));
+    Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
 
     let response: Response | null = null;
 
@@ -613,8 +651,10 @@ async function fetchZohoList(
       ? PageContext.parse(payload.page_context)
       : null;
 
+    // Zoho names the list after the last part of the path.
+    const payloadKey = resource.split("/").pop() ?? resource;
     const pageItems =
-      (payload[resource] as unknown[] | undefined) ?? [];
+      (payload[payloadKey] as unknown[] | undefined) ?? [];
 
     const normalizedItems = pageItems.filter(
       (item): item is Record<string, unknown> =>

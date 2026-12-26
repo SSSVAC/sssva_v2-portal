@@ -5,6 +5,7 @@ import {
   fetchZohoInvoices,
   fetchZohoExpenses,
   fetchZohoBills,
+  fetchZohoAccountLedgers,
   fetchZohoCustomerDetail,
   fetchZohoInvoiceDetail,
   fetchZohoExpenseDetail,
@@ -19,6 +20,7 @@ import {
   mapZohoExpense,
   mapZohoInvoice
 } from "@/lib/zoho/mappers";
+import { matchesZohoBalance, summarizeAccountMonths } from "@/lib/zoho/account-months";
 import { notifySyncFailure } from "@/lib/alerts";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { reconcileCustomer, type ExistingCustomerRecord } from "@/lib/zoho/reconcile-customer";
@@ -307,6 +309,12 @@ export async function runZohoBooksSync(options: ZohoSyncOptions = DEFAULT_SYNC_O
       );
     }
 
+    // Invoices, expenses and bills all move money through the accounts, so
+    // any of them being synced refreshes the balances too.
+    if (resolvedOptions.invoices || resolvedOptions.expenses || resolvedOptions.bills) {
+      await syncAccountMonths(supabase, accessToken);
+    }
+
     const recordsUpserted = mappedCustomers.length + mappedInvoices.length + mappedExpenses.length + mappedBills.length;
 
     await supabase
@@ -346,6 +354,44 @@ export async function runZohoBooksSync(options: ZohoSyncOptions = DEFAULT_SYNC_O
 
     throw new Error(message);
   }
+}
+
+/**
+ * Replaces the stored month-by-month movement of every bank/cash account.
+ * Everything is recomputed each time because an entry can be back-dated,
+ * edited or deleted in Zoho in any past month. New rows go in before old
+ * ones come out, so a failure part-way never leaves the table empty.
+ */
+async function syncAccountMonths(supabase: ReturnType<typeof createAdminClient>, accessToken: string) {
+  // Arrives with supabase/update-account-balances.sql; until that has been
+  // run, sync everything else and don't spend the API calls.
+  const { error: tableError } = await supabase.from("zoho_account_months").select("account_id").limit(1);
+  if (tableError) {
+    if (!isMissingColumnError(tableError, "zoho_account_months")) throw tableError;
+    console.warn("[zoho][accountMonths] table missing; run update-account-balances.sql");
+    return;
+  }
+
+  const syncedAt = new Date().toISOString();
+  const ledgers = await fetchZohoAccountLedgers(accessToken);
+  const rows = ledgers.flatMap((ledger) => {
+    const months = summarizeAccountMonths(ledger, syncedAt);
+    if (!matchesZohoBalance(ledger, months)) {
+      console.warn(`[zoho][accountMonths] transactions of account ${ledger.accountId} don't add up to its Zoho balance`);
+    }
+    return months;
+  });
+
+  // No accounts at all reads as a bad response, not as closed accounts.
+  if (rows.length === 0) return;
+
+  const { error: upsertError } = await supabase
+    .from("zoho_account_months")
+    .upsert(rows, { onConflict: "account_id,month" });
+  if (upsertError) throw upsertError;
+
+  const { error: deleteError } = await supabase.from("zoho_account_months").delete().lt("synced_at", syncedAt);
+  if (deleteError) throw deleteError;
 }
 
 export const RESYNC_TABLES = ["zoho_customers", "zoho_invoices", "zoho_expenses", "zoho_bills"] as const;

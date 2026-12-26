@@ -42,10 +42,20 @@ describe("buildMonthlyReportMessage", () => {
     const text = message();
 
     expect(text.startsWith("*Monthly Report — Sep 2026*")).toBe(true);
-    expect(text).toContain("*Received:* ₹40,300");
+    expect(text).toContain("*Donations:* ₹40,300");
     expect(text).toContain("• Monthly Donations — ₹30,000");
     expect(text).toContain("• Archanai — ₹8,000");
-    expect(text).toContain("• Others — ₹2,300");
+    expect(text).toContain("• Other Offerings — ₹2,300");
+  });
+
+  it("gives the bank and cash balances only when they are known", () => {
+    expect(message()).not.toContain("Bank & cash");
+
+    const closed = message({ bankAndCash: { opening: 34488.6, closing: 24039.6, inProgress: false } });
+    expect(closed).toContain("*Bank & cash (all funds)*");
+    expect(closed).toContain("• Opening balance — ");
+    expect(closed).toContain("• Closing balance — ");
+    expect(message({ bankAndCash: { opening: 1, closing: 2, inProgress: true } })).toContain("• Balance so far — ");
   });
 
   it("leaves out a category with nothing in it", () => {
@@ -56,18 +66,18 @@ describe("buildMonthlyReportMessage", () => {
   it("lists the Special Function Fee between Abhishegam and Others", () => {
     const text = message({ incomeRows: [...INCOME, { category: "specialFunction", total: 300 }] });
 
-    expect(text).toContain("*Received:* ₹40,600");
+    expect(text).toContain("*Donations:* ₹40,600");
     expect(text).toContain("• Special Function Fee — ₹300");
     expect(text.indexOf("• Archanai")).toBeLessThan(text.indexOf("• Special Function Fee"));
-    expect(text.indexOf("• Special Function Fee")).toBeLessThan(text.indexOf("• Others"));
+    expect(text.indexOf("• Special Function Fee")).toBeLessThan(text.indexOf("• Other Offerings"));
   });
 
   it("adds bills to expenses to reach what went out", () => {
     const text = message();
 
     // 6,000 of expenses + 15,000 of bills raised this month.
-    expect(text).toContain("*Spends:* ₹21,000");
-    expect(text).toContain("• Expenses — ₹6,000");
+    expect(text).toContain("*Expenses:* ₹21,000");
+    expect(text).toContain("• Day-to-day — ₹6,000");
     expect(text).toContain("• Bills — ₹15,000");
     expect(text).toContain("*Balance:* ₹19,300");
   });
@@ -75,7 +85,7 @@ describe("buildMonthlyReportMessage", () => {
   it("says what is still owed, and on which bills", () => {
     const text = message();
 
-    expect(text).toContain("*Bills still due:* ₹4,000 of ₹15,000");
+    expect(text).toContain("*Bills still to be paid:* ₹4,000 of ₹15,000");
     expect(text).toContain("*Unpaid bills (1)*");
     expect(text).toContain("1. Sri Traders — ₹4,000");
     // A settled bill is not something the group has to act on.
@@ -85,7 +95,7 @@ describe("buildMonthlyReportMessage", () => {
   it("names an expense by its item, falling back to the account", () => {
     const text = message();
 
-    expect(text).toContain("*Expenses (3)*");
+    expect(text).toContain("*Day-to-day expenses (3)*");
     expect(text).toContain("1. Flowers — ₹2,000");
     expect(text).toContain("2. Electricity — ₹3,400");
     // Neither an item nor an account: still a line, still in the total.
@@ -100,12 +110,12 @@ describe("buildMonthlyReportMessage", () => {
     }));
     const text = message({ expenseRows: many, billRows: [] });
 
-    expect(text).toContain("*Expenses (15)*");
+    expect(text).toContain("*Day-to-day expenses (15)*");
     expect(text).toContain("12. Item 12 — ₹100");
     expect(text).not.toContain("13. Item 13");
     expect(text).toContain("…and 3 more expenses — ₹300");
     // The summed line keeps the total honest.
-    expect(text).toContain("*Spends:* ₹1,500");
+    expect(text).toContain("*Expenses:* ₹1,500");
   });
 
   it("shows a deficit month as one", () => {
@@ -118,7 +128,7 @@ describe("buildMonthlyReportMessage", () => {
     const text = message({ incomeRows: [], expenseRows: [], billRows: [] });
 
     expect(text).toContain("Nothing recorded for Sep 2026 yet.");
-    expect(text).not.toContain("*Received:*");
+    expect(text).not.toContain("*Donations:*");
   });
 
   it("dates itself the way the rest of the app writes dates", () => {

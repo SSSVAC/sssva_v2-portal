@@ -1,7 +1,7 @@
 import { MonthlyDonationsReport, type DonationMonth, type DonorDonationRow } from "@/components/monthly-donations-report";
 import type { ReportDefinition, ReportLoaderContext } from "@/lib/reports/types";
 import { getAllCustomers, getLastNMonths } from "@/lib/reports/shared-queries";
-import { DONATION_ITEM_NAME, DONATION_MONTHS_SHOWN } from "@/lib/reports/constants";
+import { DONATION_ITEM_NAME, DONATION_MONTH_OPTIONS, DONATION_MONTHS_SHOWN } from "@/lib/reports/constants";
 import type { Database } from "@/types/database";
 
 type InvoiceRow = Database["public"]["Tables"]["zoho_invoices"]["Row"];
@@ -10,9 +10,10 @@ type DonationInvoice = Pick<InvoiceRow, "customer_id" | "customer_name" | "total
 type Props = {
   months: DonationMonth[];
   donors: DonorDonationRow[];
+  initialMonthCount: number;
 };
 
-async function loadMemberMonthlyDonation({ supabase }: ReportLoaderContext): Promise<Props> {
+async function loadMemberMonthlyDonation({ supabase, searchParams }: ReportLoaderContext): Promise<Props> {
   const months = getLastNMonths(DONATION_MONTHS_SHOWN);
   const rangeStart = `${months[0].key}-01`;
 
@@ -68,15 +69,18 @@ async function loadMemberMonthlyDonation({ supabase }: ReportLoaderContext): Pro
     };
   });
 
-  return { months, donors };
+  const initialMonthCount =
+    DONATION_MONTH_OPTIONS.find((count) => String(count) === searchParams.months) ?? DONATION_MONTHS_SHOWN;
+
+  return { months, donors, initialMonthCount };
 }
 
 export const memberMonthlyDonation: ReportDefinition<Props> = {
   slug: "member-monthly-donation",
   category: "financial",
   title: "Member Monthly Donation",
-  description: `Donations and/or Sponsorships — last ${DONATION_MONTHS_SHOWN} months`,
-  summary: `Member donation totals by month, last ${DONATION_MONTHS_SHOWN} months`,
+  description: "Donations and/or Sponsorships by month",
+  summary: `Member donation totals by month, last ${DONATION_MONTH_OPTIONS.join(" or ")} months`,
   loader: loadMemberMonthlyDonation,
   Component: MonthlyDonationsReport
 };

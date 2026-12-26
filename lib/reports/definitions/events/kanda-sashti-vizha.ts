@@ -40,7 +40,7 @@ export const kandaSashtiVizha: ReportDefinition<Props> = {
   slug: "kanda-sashti-vizha",
   category: "events",
   title: "Kanda Sashti Vizha Report",
-  description: "கந்த சஷ்டி கவசம் — Contributions, expenses & bills, by year",
+  description: "கந்த சஷ்டி கவசம் — Donations, expenses & bills, by year",
   summary: "Kanda Sashti Vizha fund, by year",
   loader: loadKandaSashtiVizha,
   Component: EventFundReport

@@ -38,7 +38,7 @@ export const marghazhiPoojai: ReportDefinition<Props> = {
   slug: "marghazhi-poojai",
   category: "events",
   title: "Marghazhi Poojai Report",
-  description: "மார்கழி பூஜை — Contributions, expenses & bills, by year",
+  description: "மார்கழி பூஜை — Donations, expenses & bills, by year",
   summary: "Marghazhi Poojai fund, by year",
   loader: loadMarghazhiPoojai,
   Component: EventFundReport

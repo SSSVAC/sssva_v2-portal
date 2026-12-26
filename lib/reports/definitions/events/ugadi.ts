@@ -35,7 +35,7 @@ export const ugadi: ReportDefinition<Props> = {
   slug: "ugadi",
   category: "events",
   title: "Ugadi Report",
-  description: "Contributions, expenses & bills for Ugadi, by year",
+  description: "Donations, expenses & bills for Ugadi, by year",
   summary: "Ugadi fund, by year",
   loader: loadUgadi,
   Component: EventFundReport

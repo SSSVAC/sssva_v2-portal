@@ -81,13 +81,13 @@ export function BillsTable({
           <thead>
             <tr>
               <th>Bill #</th>
-              <th>Vendor</th>
+              <th>Shop / Person</th>
               <th>Item</th>
-              {showAccount && <th>Account</th>}
+              {showAccount && <th>Type</th>}
               <th>Date</th>
               <th className="num">Total</th>
               <th className="num">Paid</th>
-              <th className="num">Due</th>
+              <th className="num">To Pay</th>
             </tr>
           </thead>
           <tbody>
@@ -98,12 +98,12 @@ export function BillsTable({
                 <Fragment key={row.id}>
                   <tr>
                     <td data-label="Bill #">{row.number ?? "—"}</td>
-                    <td data-label="Vendor" data-card-label={row.vendorName ? "hidden" : undefined}>{row.vendorName ?? "—"}</td>
+                    <td data-label="Shop / Person" data-card-label={row.vendorName ? "hidden" : undefined}>{row.vendorName ?? "—"}</td>
                     {/* Labelled on a phone card, unlike the vendor above it:
                         two unlabelled lines of free text under a bill number
                         give no way to tell which is which. */}
                     <td data-label="Item" data-card-width="full">{row.itemName ?? "—"}</td>
-                    {showAccount && <td data-label="Account">{row.accountName ?? "—"}</td>}
+                    {showAccount && <td data-label="Type">{row.accountName ?? "—"}</td>}
                     <td data-label="Date">{row.date ? formatDateOnly(row.date) : "—"}</td>
                     <td data-label="Total" className="num">
                       {formatCurrency(row.total)}
@@ -114,7 +114,7 @@ export function BillsTable({
                         <span className="muted payment-count"> ({payments.length})</span>
                       )}
                     </td>
-                    <td data-label="Due" className={`num ${dueClass(row.balance)}`}>
+                    <td data-label="To Pay" className={`num ${dueClass(row.balance)}`}>
                       {formatCurrency(row.balance)}
                     </td>
                   </tr>
@@ -149,7 +149,7 @@ export function BillsTable({
               <td data-label="Paid" className="num">
                 {formatCurrency(totals.paid)}
               </td>
-              <td data-label="Due" className="num">
+              <td data-label="To Pay" className="num">
                 {formatCurrency(totals.due)}
               </td>
             </tr>

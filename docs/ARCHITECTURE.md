@@ -86,6 +86,16 @@ The refetch rule is the useful part. Payments only appear in the per-bill **deta
 
 `mergeBillDetail` deliberately leaves `payments` **off** the bills it returns from cache. Its absence is what tells the sync "this bill wasn't re-fetched, leave its stored payments alone"; an empty array would read as "Zoho says there are none" and wipe them. For bills that *were* re-fetched, the sync deletes and reinserts their payment rows, so a payment deleted in Zoho disappears here too.
 
+### Bank and cash balances
+
+Zoho's account list only gives today's balance, so the Monthly Report's opening and closing balances are added up from each bank/cash account's transactions (`chartofaccounts/transactions`). `lib/zoho/account-months.ts` reduces them to one `zoho_account_months` row per account per month; `lib/reports/account-balances.ts` turns those into running balances. Every sync of invoices, expenses or bills recomputes the lot, because an entry can be back-dated or edited in any past month.
+
+- Every account counts, including the ones in office-bearers' names, because temple money moves through all of them. Transfers between accounts cancel out only if both sides are included.
+- Zoho's `opening_balance` entry is dated mid-month but is money already held, so it is stored separately and counted in that month's opening.
+- The balances cover all funds on a cash basis. They do not equal Total Donations minus Total Expenses, which excludes event funds and counts bills when raised; the page says so.
+- Guests never receive them: the loader leaves them out of a share link's props.
+- The table arrives with `supabase/update-account-balances.sql`. Until it is run and a sync has completed, the sync skips this step and the report shows no balances.
+
 ### Sync-failure notification
 
 `lib/alerts.ts`'s `notifySyncFailure(message)` is called from the `catch` block in `runZohoBooksSync`. It's a no-op unless `SYNC_ALERT_WEBHOOK_URL` is set (Slack or Discord incoming webhook — the JSON payload includes both `text` and `content` keys so either platform picks it up). A broken webhook can never fail the sync itself; the POST is wrapped in its own `try/catch` with a 10s timeout.
