@@ -33,6 +33,7 @@ type MonthlyDonationsReportProps = {
   months: DonationMonth[];
   donors: DonorDonationRow[];
   initialMonthCount: number;
+  initialHideZero: boolean;
 };
 
 const NAME_SORT_KEY = "name";
@@ -41,9 +42,11 @@ const TOTAL_SORT_KEY = "total";
 export function MonthlyDonationsReport({
   months: allMonths,
   donors: allDonors,
-  initialMonthCount
+  initialMonthCount,
+  initialHideZero
 }: MonthlyDonationsReportProps) {
   const [monthCount, setMonthCount] = useState(initialMonthCount);
+  const [hideZero, setHideZero] = useState(initialHideZero);
   const setUrlParams = useUrlParamSetter();
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<string>(TOTAL_SORT_KEY);
@@ -73,8 +76,20 @@ export function MonthlyDonationsReport({
     }
   };
 
+  const handleHideZeroChange = (checked: boolean) => {
+    setHideZero(checked);
+    setUrlParams({ zero: checked ? "hide" : null });
+  };
+
+  const matchingDonors = useMemo(
+    () => donors.filter((donor) => !search || donor.donorName.toLowerCase().includes(search.toLowerCase())),
+    [donors, search]
+  );
+
   const sortedDonors = useMemo(() => {
-    const filtered = donors.filter((donor) => !search || donor.donorName.toLowerCase().includes(search.toLowerCase()));
+    // Always a copy: sort() below works in place. "Nothing given" is judged
+    // over the chosen period, since totals are recounted for it above.
+    const filtered = matchingDonors.filter((donor) => !hideZero || donor.total > 0);
     const direction = sortDirection === "asc" ? 1 : -1;
 
     return filtered.sort((a, b) => {
@@ -82,7 +97,7 @@ export function MonthlyDonationsReport({
       if (sortKey === TOTAL_SORT_KEY) return (a.total - b.total) * direction;
       return ((a.amounts[sortKey] ?? 0) - (b.amounts[sortKey] ?? 0)) * direction;
     });
-  }, [donors, search, sortKey, sortDirection]);
+  }, [matchingDonors, hideZero, sortKey, sortDirection]);
 
   const toggleSort = (key: string) => {
     if (key === sortKey) {
@@ -106,7 +121,7 @@ export function MonthlyDonationsReport({
   const metricsExportHeaders = ["Metric", "Value"];
   const metricsExportRows = () => [
     ["Total Collected", formatCurrency(grandTotal)],
-    ["Members", sortedDonors.length],
+    ["Members", matchingDonors.length],
     ["Contributing", contributingCount],
     ["Average per Contributor", formatCurrency(averagePerContributor)]
   ];
@@ -144,6 +159,11 @@ export function MonthlyDonationsReport({
             ))}
           </select>
         </FilterField>
+
+        <label className="checkbox-row">
+          <input type="checkbox" checked={hideZero} onChange={(event) => handleHideZeroChange(event.target.checked)} />
+          Hide members with no donations
+        </label>
       </ReportToolbar>
 
       <div className="metric-grid" aria-label="Monthly donations summary">
@@ -161,7 +181,7 @@ export function MonthlyDonationsReport({
           <div className="metric-head">
             <span>Members</span>
           </div>
-          <div className="metric-value">{sortedDonors.length}</div>
+          <div className="metric-value">{matchingDonors.length}</div>
           <div className="metric-sub">{contributingCount} contributed</div>
         </article>
         <article className="metric-card">

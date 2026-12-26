@@ -11,6 +11,7 @@ type Props = {
   months: DonationMonth[];
   donors: DonorDonationRow[];
   initialMonthCount: number;
+  initialHideZero: boolean;
 };
 
 async function loadMemberMonthlyDonation({ supabase, searchParams }: ReportLoaderContext): Promise<Props> {
@@ -72,7 +73,7 @@ async function loadMemberMonthlyDonation({ supabase, searchParams }: ReportLoade
   const initialMonthCount =
     DONATION_MONTH_OPTIONS.find((count) => String(count) === searchParams.months) ?? DONATION_MONTHS_SHOWN;
 
-  return { months, donors, initialMonthCount };
+  return { months, donors, initialMonthCount, initialHideZero: searchParams.zero === "hide" };
 }
 
 export const memberMonthlyDonation: ReportDefinition<Props> = {
