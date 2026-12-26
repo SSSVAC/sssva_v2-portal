@@ -467,6 +467,30 @@ using (true);
 create index if not exists zoho_bill_payments_bill_idx
   on public.zoho_bill_payments (zoho_bill_id, date desc);
 
+-- Bank and cash balances.
+--
+-- How much each Zoho bank/cash account moved in each month. Opening and
+-- closing balances are running sums of these rows (lib/reports/account-balances.ts).
+-- opening_entry is Zoho's own opening balance entry, kept apart because it
+-- is money already held rather than movement during the month.
+create table if not exists public.zoho_account_months (
+  account_id text not null,
+  account_name text not null,
+  month text not null check (month ~ '^\d{4}-\d{2}$'),
+  net_change numeric(14, 2) not null default 0,
+  opening_entry numeric(14, 2) not null default 0,
+  synced_at timestamptz not null default now(),
+  primary key (account_id, month)
+);
+
+alter table public.zoho_account_months enable row level security;
+
+drop policy if exists "Authenticated users can read account months" on public.zoho_account_months;
+create policy "Authenticated users can read account months"
+on public.zoho_account_months for select
+to authenticated
+using (true);
+
 -- Share links.
 --
 -- A share link is a guest pass whose code travels in the URL rather than
