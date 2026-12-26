@@ -21,6 +21,7 @@ import type { DonationMonth } from "@/components/monthly-donations-report";
 import { BillsTable } from "@/components/reports/bills-table";
 import { paymentExportRows, type BillPaymentRow } from "@/lib/reports/bill-payments";
 import { INCOME_CATEGORY_LABELS, type MonthlyIncomeCategory } from "@/lib/reports/monthly-income";
+import type { MonthBalance } from "@/lib/reports/account-balances";
 import { buildMonthlyReportMessage } from "@/lib/reports/monthly-report-message";
 import { useToast } from "@/components/toast";
 import { PrintNote, SectionTitle, usePrintPeriod } from "@/components/reports/print-parts";
@@ -61,6 +62,8 @@ type MonthlyReportProps = {
   incomeRows: MonthlyIncomeRow[];
   expenseRows: MonthlyExpenseRow[];
   billRows: MonthlyBillRow[];
+  /** Bank and cash balances by month; empty for guests and unsynced months. */
+  balances: Record<string, MonthBalance>;
   initialMonth?: string;
 };
 
@@ -100,7 +103,14 @@ function buildDonorRowsForCategory(rows: MonthlyIncomeRow[], category: MonthlyIn
     .sort((a, b) => a.donorName.localeCompare(b.donorName));
 }
 
-export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initialMonth }: MonthlyReportProps) {
+export function MonthlyReport({
+  months,
+  incomeRows,
+  expenseRows,
+  billRows,
+  balances,
+  initialMonth
+}: MonthlyReportProps) {
   const defaultMonth = months.length > 0 ? months[months.length - 1].key : "";
   const [selectedMonth, setSelectedMonth] = useState(initialMonth ?? defaultMonth);
   const [showBillPayments, setShowBillPayments] = useState(false);
@@ -153,33 +163,42 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
 
   const balance = totalReceived - totalSpends;
 
+  const bankAndCash = balances[selectedMonth];
+  const closingLabel = bankAndCash?.inProgress ? "Balance so far" : "Closing balance";
+
   const donationDonorRows = useMemo(() => buildDonorRowsForCategory(monthIncomeRows, "donations"), [monthIncomeRows]);
   const othersDonorRows = useMemo(() => buildDonorRowsForCategory(monthIncomeRows, "others"), [monthIncomeRows]);
 
-  const metricsExportHeaders = ["Metric", "Value"];
+  const metricsExportHeaders = ["Summary", "Amount"];
   const metricsExportRows = () => [
-    ["Total Received", formatCurrency(totalReceived)],
-    ["Total Spends", formatCurrency(totalSpends)],
+    ["Total Donations", formatCurrency(totalReceived)],
+    ["Total Expenses", formatCurrency(totalSpends)],
     ["Balance", formatCurrency(balance)],
     ["Monthly Donations", formatCurrency(totalDonations)],
     ["Archanai", formatCurrency(totalArchanai)],
     ["Abhishegam", formatCurrency(totalAbhishegam)],
     ["Special Function Fee", formatCurrency(totalSpecialFunction)],
-    ["Others", formatCurrency(totalOthers)],
-    ["Expenses", formatCurrency(totalExpenses)],
+    ["Other Offerings", formatCurrency(totalOthers)],
+    ["Day-to-day Expenses", formatCurrency(totalExpenses)],
     ["Bills", formatCurrency(totalBills)],
-    ["Bills Paid", formatCurrency(totalBillsPaid)],
-    ["Bills Due", formatCurrency(totalBillsDue)]
+    ["Bills paid", formatCurrency(totalBillsPaid)],
+    ["Bills still to be paid", formatCurrency(totalBillsDue)],
+    ...(bankAndCash
+      ? [
+          ["Bank & Cash — Opening balance", formatCurrency(bankAndCash.opening)],
+          [`Bank & Cash — ${closingLabel}`, formatCurrency(bankAndCash.closing)]
+        ]
+      : [])
   ];
 
-  const incomeExportHeaders = ["Category", "Amount"];
+  const incomeExportHeaders = ["Type", "Amount"];
   const incomeExportRows = () => [
     ["Monthly Donations", formatCurrency(totalDonations)],
     ["Archanai", formatCurrency(totalArchanai)],
     ["Abhishegam", formatCurrency(totalAbhishegam)],
     ["Special Function Fee", formatCurrency(totalSpecialFunction)],
-    ["Others", formatCurrency(totalOthers)],
-    ["Total Received", formatCurrency(totalReceived)]
+    ["Other Offerings", formatCurrency(totalOthers)],
+    ["Total Donations", formatCurrency(totalReceived)]
   ];
 
   const donationDonorExportHeaders = ["Donor", "Date Received", "Amount"];
@@ -194,7 +213,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
     ["Total", "", formatCurrency(totalOthers)]
   ];
 
-  const expenseExportHeaders = ["Item", "Account", "Date", "Amount"];
+  const expenseExportHeaders = ["Item", "Type", "Date", "Amount"];
   const expenseExportRows = () =>
     monthExpenseRows.map((row) => [
       row.itemName ?? "",
@@ -203,7 +222,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       formatCurrency(row.total)
     ]);
 
-  const billExportHeaders = ["Bill #", "Vendor", "Item", "Account", "Date", "Total", "Paid", "Due"];
+  const billExportHeaders = ["Bill #", "Shop / Person", "Item", "Type", "Date", "Total", "Paid", "To Pay"];
   // The export mirrors what's on screen: with the breakdown showing, each
   // bill's payments follow it as indented rows.
   const billExportRows = (): ExportCell[][] =>
@@ -228,7 +247,8 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       monthLabel: selectedMonthLabel,
       incomeRows: monthIncomeRows,
       expenseRows: monthExpenseRows,
-      billRows: monthBillRows
+      billRows: monthBillRows,
+      bankAndCash
     });
 
   const shareWhatsApp = async () => {
@@ -253,11 +273,11 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
 
   const fullReportTitle = `Monthly Report — ${selectedMonthLabel}`;
   const fullReportSections = (): ExportSection[] => [
-    { title: "Metrics", headers: metricsExportHeaders, rows: metricsExportRows() },
-    { title: "Income by Category", headers: incomeExportHeaders, rows: incomeExportRows() },
-    { title: "Monthly Donations — Donor Detail", headers: donationDonorExportHeaders, rows: donationDonorExportRows() },
-    { title: "Others — Detail", headers: othersDonorExportHeaders, rows: othersDonorExportRows() },
-    { title: "Expenses", headers: expenseExportHeaders, rows: expenseExportRows() },
+    { title: "Summary", headers: metricsExportHeaders, rows: metricsExportRows() },
+    { title: "Donations & Offerings", headers: incomeExportHeaders, rows: incomeExportRows() },
+    { title: "Monthly Donations — Who Gave", headers: donationDonorExportHeaders, rows: donationDonorExportRows() },
+    { title: "Other Offerings — Who Gave", headers: othersDonorExportHeaders, rows: othersDonorExportRows() },
+    { title: "Day-to-day Expenses", headers: expenseExportHeaders, rows: expenseExportRows() },
     { title: "Bills", headers: billExportHeaders, rows: billExportRows() }
   ];
 
@@ -310,21 +330,21 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
         <table className="print-summary-table">
           <tbody>
             <tr data-tone="income">
-              <th>Money received</th>
-              <td>Donations, Archanai, Abhishegam and other offerings</td>
+              <th>Donations</th>
+              <td>Monthly donations, Archanai, Abhishegam and other offerings</td>
               <td className="num">{formatCurrency(totalReceived)}</td>
             </tr>
             <tr data-tone="expense">
-              <th>Money spent</th>
+              <th>Expenses</th>
               <td>
-                Expenses {formatCurrency(totalExpenses)} + bills {formatCurrency(totalBills)}
+                Day-to-day {formatCurrency(totalExpenses)} + bills {formatCurrency(totalBills)}
               </td>
               <td className="num">{formatCurrency(totalSpends)}</td>
             </tr>
             <tr data-tone={balance >= 0 ? "income" : "expense"} className="print-summary-balance">
-              <th>{balance >= 0 ? "Surplus this month" : "Shortfall this month"}</th>
-              <td>Money received minus money spent</td>
-              <td className="num">{formatCurrency(Math.abs(balance))}</td>
+              <th>Balance this month</th>
+              <td>Donations minus expenses</td>
+              <td className="num">{formatCurrency(balance)}</td>
             </tr>
             <tr data-tone="bills">
               <th>Bills still to be paid</th>
@@ -335,37 +355,51 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
               </td>
               <td className="num">{formatCurrency(totalBillsDue)}</td>
             </tr>
+            {bankAndCash && (
+              <>
+                <tr data-tone="detail">
+                  <th>Bank and cash at the start</th>
+                  <td>Opening balance, all temple funds together</td>
+                  <td className="num">{formatCurrency(bankAndCash.opening)}</td>
+                </tr>
+                <tr data-tone="detail">
+                  <th>{bankAndCash.inProgress ? "Bank and cash so far" : "Bank and cash at the end"}</th>
+                  <td>{closingLabel}, including festival and statue funds</td>
+                  <td className="num">{formatCurrency(bankAndCash.closing)}</td>
+                </tr>
+              </>
+            )}
           </tbody>
         </table>
       </div>
 
-      {/* Received leads the row; Bills Due is the only figure that can be in
+      {/* Donations lead the row; Bills to Pay is the only figure that can be in
           a bad state, so it is the only tile that ever takes a colour. */}
       <div className="metric-grid" aria-label="Monthly report summary">
         <article className="metric-card" data-emphasis="lead" data-tone="income">
           <div className="metric-head">
-            <span>Total Received</span>
+            <span>Total Donations</span>
           </div>
           <div className="metric-value">{formatCurrency(totalReceived)}</div>
-          <div className="metric-sub">Donations, Archanai, Abhishegam &amp; Others</div>
+          <div className="metric-sub">Monthly Donations, Archanai, Abhishegam &amp; other offerings</div>
         </article>
         <article className="metric-card" data-tone="expense">
           <div className="metric-head">
-            <span>Total Spends</span>
+            <span>Total Expenses</span>
           </div>
           <div className="metric-value">{formatCurrency(totalSpends)}</div>
-          <div className="metric-sub">Expenses + Bills</div>
+          <div className="metric-sub">Day-to-day expenses + bills</div>
         </article>
         <article className="metric-card" data-tone="detail">
           <div className="metric-head">
             <span>Balance</span>
           </div>
           <div className="metric-value">{formatCurrency(balance)}</div>
-          <div className="metric-sub">Received minus spends</div>
+          <div className="metric-sub">Donations minus expenses</div>
         </article>
         <article className="metric-card" data-tone="bills" data-state={totalBillsDue > 0 ? "critical" : "positive"}>
           <div className="metric-head">
-            <span>Bills Due</span>
+            <span>Bills to Pay</span>
           </div>
           <div className="metric-value">{formatCurrency(totalBillsDue)}</div>
           <div className="metric-sub">
@@ -374,29 +408,101 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
         </article>
       </div>
 
+      {/* Actual money held, which moves with every fund and with when bills
+          are paid, so it is kept apart from the figures above rather than
+          shown as if they added up to it. */}
+      {bankAndCash && (
+        <div className="metric-grid" aria-label="Bank and cash balances">
+          <article className="metric-card" data-tone="detail">
+            <div className="metric-head">
+              <span>Opening balance</span>
+            </div>
+            <div className="metric-value">{formatCurrency(bankAndCash.opening)}</div>
+            <div className="metric-sub">Bank &amp; cash at the start of the month, all funds</div>
+          </article>
+          <article className="metric-card" data-tone="detail">
+            <div className="metric-head">
+              <span>{closingLabel}</span>
+            </div>
+            <div className="metric-value">{formatCurrency(bankAndCash.closing)}</div>
+            <div className="metric-sub">
+              {bankAndCash.inProgress ? "Bank & cash as of the last sync, all funds" : "Bank & cash at the end of the month, all funds"}
+            </div>
+          </article>
+        </div>
+      )}
+
+      {/* Which account holds what is for whoever keeps the books, so it
+          stays off the printed copy and the shared image. */}
+      {bankAndCash && bankAndCash.accounts.length > 0 && (
+        <div className="no-print">
+          <Section title="Bank & cash by account" count={bankAndCash.accounts.length}>
+            <div className="table-panel-scroll">
+              <table className="data-table data-table-cards data-table-compact">
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th className="num">Opening balance</th>
+                    <th className="num">{closingLabel}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bankAndCash.accounts.map((account) => (
+                    <tr key={account.id}>
+                      <td>{account.name}</td>
+                      <td data-label="Opening balance" className="num">
+                        {formatCurrency(account.opening)}
+                      </td>
+                      <td data-label={closingLabel} className="num">
+                        {formatCurrency(account.closing)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    <td data-label="Opening balance" className="num">
+                      {formatCurrency(bankAndCash.opening)}
+                    </td>
+                    <td data-label={closingLabel} className="num">
+                      {formatCurrency(bankAndCash.closing)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <p className="muted section-body-pad">
+              Covers every fund, and counts money when it is received or paid. It will not equal Total Donations minus
+              Total Expenses, which leaves out festival and statue funds and counts bills when they are raised.
+            </p>
+          </Section>
+        </div>
+      )}
+
       <Section
-        printId={sectionId("income")}
+        printId={sectionId("offerings")}
         tone="income"
-        title={<SectionTitle screen="Income" print="1. Money received, by type" />}
+        title={<SectionTitle screen="Donations & Offerings" print="1. Donations and offerings" />}
         actions={
           <ExportMenu
             onExportCsv={() =>
               exportToCsv(
-                `monthly-report-income-${selectedMonth}.csv`,
+                `monthly-report-offerings-${selectedMonth}.csv`,
                 incomeExportHeaders,
                 incomeExportRows()
               )
             }
             onExportHtml={() =>
               exportToHtml(
-                `monthly-report-income-${selectedMonth}.html`,
-                "Monthly Report — Income",
+                `monthly-report-offerings-${selectedMonth}.html`,
+                "Monthly Report — Donations & Offerings",
                 incomeExportHeaders,
                 incomeExportRows()
               )
             }
-            onExportPdf={printPart("income")}
-            onExportImage={imagePart("income")}
+            onExportPdf={printPart("offerings")}
+            onExportImage={imagePart("offerings")}
           />
         }
       >
@@ -405,7 +511,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           <table className="data-table data-table-cards data-table-compact">
             <thead>
               <tr>
-                <th>Category</th>
+                <th>Type</th>
                 <th className="num">Amount</th>
               </tr>
             </thead>
@@ -443,7 +549,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
             </tbody>
             <tfoot>
               <tr>
-                <td>Total Received</td>
+                <td>Total Donations</td>
                 <td data-label="Amount" className="num">
                   {formatCurrency(totalReceived)}
                 </td>
@@ -456,7 +562,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       <Section
         printId={sectionId("donations")}
         tone="detail"
-        title={<SectionTitle screen="Monthly Donations — Donor Detail" print="2. Monthly donations — who gave" />}
+        title={<SectionTitle screen="Monthly Donations — Who Gave" print="2. Monthly donations — who gave" />}
         count={donationDonorRows.length}
         actions={
           <ExportMenu
@@ -523,7 +629,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
         <Section
           printId={sectionId("others")}
           tone="detail"
-          title={<SectionTitle screen="Others — Detail" print="3. Other offerings — who gave" />}
+          title={<SectionTitle screen="Other Offerings — Who Gave" print="3. Other offerings — who gave" />}
           count={othersDonorRows.length}
           actions={
             <ExportMenu
@@ -537,7 +643,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
               onExportHtml={() =>
                 exportToHtml(
                   `monthly-report-others-${selectedMonth}.html`,
-                  "Monthly Report — Others",
+                  "Monthly Report — Other Offerings",
                   othersDonorExportHeaders,
                   othersDonorExportRows()
                 )
@@ -584,7 +690,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
       <Section
         printId={sectionId("expenses")}
         tone="expense"
-        title={<SectionTitle screen="Expenses" print={`${expensesNumber}. Expenses paid`} />}
+        title={<SectionTitle screen="Day-to-day Expenses" print={`${expensesNumber}. Day-to-day expenses`} />}
         count={monthExpenseRows.length}
         actions={
           <ExportMenu
@@ -598,7 +704,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
             onExportHtml={() =>
               exportToHtml(
                 `monthly-report-expenses-${selectedMonth}.html`,
-                "Monthly Report — Expenses",
+                "Monthly Report — Day-to-day Expenses",
                 expenseExportHeaders,
                 expenseExportRows()
               )
@@ -608,17 +714,14 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
           />
         }
       >
-        <PrintNote>Day-to-day spending recorded this month.</PrintNote>
+        <PrintNote>Day-to-day expenses recorded this month.</PrintNote>
         {monthExpenseRows.length > 0 ? (
           <div className="table-panel-scroll">
             <table className="data-table data-table-cards data-table-compact">
               <thead>
                 <tr>
                   <th>Item</th>
-                  <th>
-                    <span className="screen-only">Account</span>
-                    <span className="print-only">Type</span>
-                  </th>
+                  <th>Type</th>
                   <th>Date</th>
                   <th className="num">Amount</th>
                 </tr>
@@ -627,7 +730,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
                 {monthExpenseRows.map((row) => (
                   <tr key={row.id}>
                     <td data-label="Item">{row.itemName ?? "—"}</td>
-                    <td data-label="Account">{row.accountName ?? "—"}</td>
+                    <td data-label="Type">{row.accountName ?? "—"}</td>
                     <td data-label="Date">{row.date ? formatDateOnly(row.date) : "—"}</td>
                     <td data-label="Amount" className="num">
                       {formatCurrency(row.total)}
@@ -637,7 +740,7 @@ export function MonthlyReport({ months, incomeRows, expenseRows, billRows, initi
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={3}>Total Expenses</td>
+                  <td colSpan={3}>Total Day-to-day Expenses</td>
                   <td data-label="Amount" className="num">
                     {formatCurrency(totalExpenses)}
                   </td>

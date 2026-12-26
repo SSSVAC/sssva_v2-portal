@@ -40,7 +40,7 @@ export const mandalaPoojai: ReportDefinition<Props> = {
   slug: "mandala-poojai",
   category: "events",
   title: "Mandala Poojai Report",
-  description: "மண்டல பூஜை & பூர்த்தி — Poojai & Poorthi contributions, expenses & bills, by year",
+  description: "மண்டல பூஜை & பூர்த்தி — Poojai & Poorthi donations, expenses & bills, by year",
   summary: "Mandala Poojai & Poorthi fund, by year",
   loader: loadMandalaPoojai,
   Component: EventFundReport

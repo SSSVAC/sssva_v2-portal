@@ -59,7 +59,7 @@ export function IncomeSpendingChart({
   if (data.every((point) => point.income === 0 && point.spending === 0)) {
     return (
       <div className="empty-state">
-        <p>No income or spending recorded yet. Run a Zoho sync to populate it.</p>
+        <p>No donations or expenses recorded yet. Run a Zoho sync to populate it.</p>
       </div>
     );
   }
@@ -96,8 +96,8 @@ export function IncomeSpendingChart({
           />
           {/* Money in is a positive state, money out a caution — the semantic
               hues, not brand, since brand is reserved for things you click. */}
-          <Bar dataKey="income" name="Income" fill="var(--success)" fillOpacity={0.8} activeBar={{ fillOpacity: 1 }} radius={[4, 4, 0, 0]} maxBarSize={22} />
-          <Bar dataKey="spending" name="Spending" fill="var(--warning)" fillOpacity={0.8} activeBar={{ fillOpacity: 1 }} radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="income" name="Donations" fill="var(--success)" fillOpacity={0.8} activeBar={{ fillOpacity: 1 }} radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="spending" name="Expenses" fill="var(--warning)" fillOpacity={0.8} activeBar={{ fillOpacity: 1 }} radius={[4, 4, 0, 0]} maxBarSize={22} />
         </BarChart>
       </ResponsiveContainer>
     </div>

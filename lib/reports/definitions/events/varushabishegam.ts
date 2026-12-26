@@ -39,7 +39,7 @@ export const varushabishegam: ReportDefinition<Props> = {
   slug: "varushabishegam",
   category: "events",
   title: "Varushabishegam Report",
-  description: "வருஷாபிஷேகம் — Contributions, expenses & bills, by year",
+  description: "வருஷாபிஷேகம் — Donations, expenses & bills, by year",
   summary: "Varushabishegam fund, by year",
   loader: loadVarushabishegam,
   Component: EventFundReport

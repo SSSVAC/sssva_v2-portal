@@ -178,13 +178,13 @@ export function EventFundReport({
   const imagePart = (part: string) => () =>
     exportSectionToImage(sectionId(part), `${fileSlug}-${part}-${selectedYear}.png`);
 
-  const metricsExportHeaders = ["Metric", "Value"];
+  const metricsExportHeaders = ["Summary", "Amount"];
   const metricsExportRows = () => [
-    ["Total Contributions", formatCurrency(totalContributions)],
-    ["Total Spent", formatCurrency(totalSpent)],
+    ["Total Donations", formatCurrency(totalContributions)],
+    ["Total Expenses", formatCurrency(totalSpent)],
     ["Balance", formatCurrency(balance)],
-    ["Bills Paid", formatCurrency(totalBillsPaid)],
-    ["Bills Due", formatCurrency(totalBillsDue)]
+    ["Bills paid", formatCurrency(totalBillsPaid)],
+    ["Bills still to be paid", formatCurrency(totalBillsDue)]
   ];
 
   const contributionExportHeaders = hidePhones ? ["Donor", "Address", "Amount"] : ["Donor", "Phone", "Address", "Amount"];
@@ -198,7 +198,7 @@ export function EventFundReport({
     ["Total", ...(hidePhones ? [] : [""]), "", formatCurrency(visibleContributionTotal)]
   ];
   const contributionExportSections = (): ExportSection[] => [
-    { title: `Contributions (${donorRows.length})`, headers: contributionExportHeaders, rows: contributionExportRows() }
+    { title: `Donations (${donorRows.length})`, headers: contributionExportHeaders, rows: contributionExportRows() }
   ];
 
   const expenseExportHeaders = ["Item", "Date", "Amount"];
@@ -207,7 +207,7 @@ export function EventFundReport({
     ["Total", "", formatCurrency(totalExpenses)]
   ];
 
-  const billExportHeaders = ["Bill #", "Vendor", "Item", "Date", "Total", "Paid", "Due"];
+  const billExportHeaders = ["Bill #", "Shop / Person", "Item", "Date", "Total", "Paid", "To Pay"];
   // The export mirrors what's on screen: with the breakdown showing, each
   // bill's payments follow it as indented rows.
   const billExportRows = (): ExportCell[][] => [
@@ -227,9 +227,9 @@ export function EventFundReport({
   ];
 
   const fullReportSections = (): ExportSection[] => [
-    { title: "Metrics", headers: metricsExportHeaders, rows: metricsExportRows() },
+    { title: "Summary", headers: metricsExportHeaders, rows: metricsExportRows() },
     ...contributionExportSections(),
-    { title: "Expenses", headers: expenseExportHeaders, rows: expenseExportRows() },
+    { title: "Day-to-day Expenses", headers: expenseExportHeaders, rows: expenseExportRows() },
     { title: "Bills", headers: billExportHeaders, rows: billExportRows() }
   ];
 
@@ -309,21 +309,21 @@ export function EventFundReport({
         <table className="print-summary-table">
           <tbody>
             <tr data-tone="income">
-              <th>Money received</th>
-              <td>Contributions for this event</td>
+              <th>Donations</th>
+              <td>Given for this event</td>
               <td className="num">{formatCurrency(totalContributions)}</td>
             </tr>
             <tr data-tone="expense">
-              <th>Money spent</th>
+              <th>Expenses</th>
               <td>
-                Expenses {formatCurrency(totalExpenses)} + bills {formatCurrency(totalBills)}
+                Day-to-day {formatCurrency(totalExpenses)} + bills {formatCurrency(totalBills)}
               </td>
               <td className="num">{formatCurrency(totalSpent)}</td>
             </tr>
             <tr data-tone={balance >= 0 ? "income" : "expense"} className="print-summary-balance">
-              <th>{balance >= 0 ? "Surplus" : "Shortfall"}</th>
-              <td>Money received minus money spent</td>
-              <td className="num">{formatCurrency(Math.abs(balance))}</td>
+              <th>Balance</th>
+              <td>Donations minus expenses</td>
+              <td className="num">{formatCurrency(balance)}</td>
             </tr>
             <tr data-tone="bills">
               <th>Bills still to be paid</th>
@@ -341,28 +341,28 @@ export function EventFundReport({
       <div className="metric-grid" aria-label={`${title} summary`}>
         <article className="metric-card" data-emphasis="lead" data-tone="income">
           <div className="metric-head">
-            <span>Total Contributions</span>
+            <span>Total Donations</span>
           </div>
           <div className="metric-value">{formatCurrency(totalContributions)}</div>
           {subtitle && <div className="metric-sub">{subtitle}</div>}
         </article>
         <article className="metric-card" data-tone="expense">
           <div className="metric-head">
-            <span>Total Spent</span>
+            <span>Total Expenses</span>
           </div>
           <div className="metric-value">{formatCurrency(totalSpent)}</div>
-          <div className="metric-sub">Expenses + Bills</div>
+          <div className="metric-sub">Day-to-day expenses + bills</div>
         </article>
         <article className="metric-card" data-tone="detail">
           <div className="metric-head">
             <span>Balance</span>
           </div>
           <div className="metric-value">{formatCurrency(balance)}</div>
-          <div className="metric-sub">Contributions minus spent</div>
+          <div className="metric-sub">Donations minus expenses</div>
         </article>
         <article className="metric-card" data-tone="bills" data-state={totalBillsDue > 0 ? "critical" : "positive"}>
           <div className="metric-head">
-            <span>Bills Due</span>
+            <span>Bills to Pay</span>
           </div>
           <div className="metric-value">{formatCurrency(totalBillsDue)}</div>
           <div className="metric-sub">
@@ -372,31 +372,31 @@ export function EventFundReport({
       </div>
 
       <Section
-        printId={sectionId("contributions")}
+        printId={sectionId("donations")}
         tone="income"
-        title={<SectionTitle screen="Contributions" print="1. Contributions — who gave" />}
+        title={<SectionTitle screen="Donations" print="1. Donations — who gave" />}
         count={donorRows.length}
         actions={
           <ExportMenu
             onExportCsv={() =>
               exportSectionsToCsv(
-                `${fileSlug}-contributions-${selectedYear}.csv`,
+                `${fileSlug}-donations-${selectedYear}.csv`,
                 contributionExportSections()
               )
             }
             onExportHtml={() =>
               exportSectionsToHtml(
-                `${fileSlug}-contributions-${selectedYear}.html`,
-                `${title} — Contributions`,
+                `${fileSlug}-donations-${selectedYear}.html`,
+                `${title} — Donations`,
                 contributionExportSections()
               )
             }
-            onExportPdf={printPart("contributions")}
-            onExportImage={imagePart("contributions")}
+            onExportPdf={printPart("donations")}
+            onExportImage={imagePart("donations")}
           />
         }
       >
-        <PrintNote>Each donor&apos;s contribution for {selectedYear}.</PrintNote>
+        <PrintNote>Each donor&apos;s donation for {selectedYear}.</PrintNote>
         {donorRows.length > 0 ? (
           <div className="table-panel-scroll">
             <table
@@ -443,7 +443,7 @@ export function EventFundReport({
           </div>
         ) : (
           <div className="empty-state">
-            <p>{showAllMembers ? "No members found." : "No contributions recorded."}</p>
+            <p>{showAllMembers ? "No members found." : "No donations recorded."}</p>
           </div>
         )}
       </Section>
@@ -451,7 +451,7 @@ export function EventFundReport({
       <Section
         printId={sectionId("expenses")}
         tone="expense"
-        title={<SectionTitle screen="Expenses" print="2. Expenses paid" />}
+        title={<SectionTitle screen="Day-to-day Expenses" print="2. Day-to-day expenses" />}
         count={yearExpenseRows.length}
         actions={
           <ExportMenu
@@ -465,7 +465,7 @@ export function EventFundReport({
             onExportHtml={() =>
               exportToHtml(
                 `${fileSlug}-expenses-${selectedYear}.html`,
-                `${title} — Expenses`,
+                `${title} — Day-to-day Expenses`,
                 expenseExportHeaders,
                 expenseExportRows()
               )
@@ -475,7 +475,7 @@ export function EventFundReport({
           />
         }
       >
-        <PrintNote>Spending recorded for this event in {selectedYear}.</PrintNote>
+        <PrintNote>Day-to-day expenses recorded for this event in {selectedYear}.</PrintNote>
         {yearExpenseRows.length > 0 ? (
           <div className="table-panel-scroll">
             <table className="data-table data-table-cards data-table-compact">
@@ -499,7 +499,7 @@ export function EventFundReport({
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={2}>Total Expenses</td>
+                  <td colSpan={2}>Total Day-to-day Expenses</td>
                   <td data-label="Amount" className="num">
                     {formatCurrency(totalExpenses)}
                   </td>

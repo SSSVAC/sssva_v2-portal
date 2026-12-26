@@ -3352,11 +3352,10 @@ input[type="checkbox"] {
     color: var(--text-secondary);
   }
 
+  /* The category ("Financial") is for finding a report in the app; on paper
+     the temple's name already heads the page. */
   .cat-chip {
-    padding: 0;
-    color: var(--text-muted) !important;
-    background: none !important;
-    font-size: 11px;
+    display: none !important;
   }
 
   /* --- Containers --- */

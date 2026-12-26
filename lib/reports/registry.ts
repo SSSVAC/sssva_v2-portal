@@ -52,7 +52,7 @@ export const CATEGORY_META: Record<
   financial: {
     label: "Financial Reports",
     short: "Financial",
-    description: "Monthly income, donations & donor activity"
+    description: "Monthly donations, expenses & donor activity"
   },
   silai: {
     label: "Silai Reports",

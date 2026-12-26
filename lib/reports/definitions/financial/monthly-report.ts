@@ -18,6 +18,7 @@ import {
 } from "@/lib/reports/constants";
 import type { Database } from "@/types/database";
 import { fetchBillPayments } from "@/lib/reports/bill-payments";
+import { buildMonthBalances, fetchAccountMonths, type MonthBalance } from "@/lib/reports/account-balances";
 import { isMonthKey } from "@/lib/auth/guest-scope";
 import { categorizeIncomeItemName } from "@/lib/reports/monthly-income";
 
@@ -57,6 +58,7 @@ type Props = {
   incomeRows: MonthlyIncomeRow[];
   expenseRows: MonthlyExpenseRow[];
   billRows: MonthlyBillRow[];
+  balances: Record<string, MonthBalance>;
   initialMonth?: string;
 };
 
@@ -67,7 +69,7 @@ async function loadMonthlyReport({ supabase, searchParams, isGuest }: ReportLoad
   // because their rows never leave the server.
   const guestMonth = isGuest && isMonthKey(searchParams.month) ? searchParams.month : null;
   if (isGuest && !guestMonth) {
-    return { months: [], incomeRows: [], expenseRows: [], billRows: [] };
+    return { months: [], incomeRows: [], expenseRows: [], billRows: [], balances: {} };
   }
 
   const months = guestMonth ? [monthEntry(guestMonth)] : getLastNMonths(MONTHLY_REPORT_MONTHS_SHOWN);
@@ -81,7 +83,7 @@ async function loadMonthlyReport({ supabase, searchParams, isGuest }: ReportLoad
     ...OTHERS_ITEM_NAMES
   ];
 
-  const [{ data: incomeInvoices }, { data: expenses }, { data: bills }] = await Promise.all([
+  const [{ data: incomeInvoices }, { data: expenses }, { data: bills }, accountMonths] = await Promise.all([
     supabase
       .from("zoho_invoices")
       .select("date, total, item_name, customer_name")
@@ -105,7 +107,10 @@ async function loadMonthlyReport({ supabase, searchParams, isGuest }: ReportLoad
       .gte("date", rangeStart)
       .lt("date", rangeEnd)
       .order("date", { ascending: false })
-      .returns<MonthlyBillSource[]>()
+      .returns<MonthlyBillSource[]>(),
+    // What the temple holds, and in whose account, is for signed-in staff:
+    // it never reaches the props of a share link.
+    isGuest ? Promise.resolve([]) : fetchAccountMonths(supabase)
   ]);
 
   const incomeRows = (incomeInvoices ?? []).reduce<MonthlyIncomeRow[]>((rows, invoice) => {
@@ -146,15 +151,21 @@ async function loadMonthlyReport({ supabase, searchParams, isGuest }: ReportLoad
     payments: paymentsByBill.get(bill.zoho_bill_id) ?? []
   }));
 
-  return { months, incomeRows, expenseRows, billRows, initialMonth };
+  const balances = buildMonthBalances(
+    accountMonths,
+    months.map((month) => month.key),
+    getLastNMonths(1)[0].key
+  );
+
+  return { months, incomeRows, expenseRows, billRows, balances, initialMonth };
 }
 
 export const monthlyReport: ReportDefinition<Props> = {
   slug: "monthly-report",
   category: "financial",
   title: "Monthly Report",
-  description: "Income (Donations, Archanai, Abhishegam), Expenses & Bills for a selected month",
-  summary: "Income, expenses & bills by month",
+  description: "Donations (including Archanai and Abhishegam), expenses & bills for a selected month",
+  summary: "Donations, expenses & bills by month",
   loader: loadMonthlyReport,
   Component: MonthlyReport
 };

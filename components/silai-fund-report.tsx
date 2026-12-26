@@ -311,22 +311,22 @@ export function SilaiFundReport({
     { label: "Total Contributions", value: formatCurrency(totalContributions) },
     { label: "Total Paid", value: formatCurrency(totalPaid) },
     { label: "Current Balance", value: formatCurrency(balance) },
-    { label: "Bills Due", value: formatCurrency(totalBillsDue) }
+    { label: "Bills to Pay", value: formatCurrency(totalBillsDue) }
   ];
 
-  const metricsExportHeaders = ["Metric", "Value"];
+  const metricsExportHeaders = ["Summary", "Amount"];
   // Leads with the same five figures the tiles show, then the breakdown
   // behind them — so an exported sheet and the screen agree.
   const metricsExportRows = () => [
     ["Total Contributions", formatCurrency(totalContributions)],
     ["Total Paid", formatCurrency(totalPaid)],
     ["Current Balance", formatCurrency(balance)],
-    ["Bills Due", formatCurrency(totalBillsDue)],
-    ["P&L post settling dues", formatCurrency(projectedBalance)],
-    ["Expenses", formatCurrency(totalExpenses)],
+    ["Bills to Pay", formatCurrency(totalBillsDue)],
+    ["Balance after paying bills", formatCurrency(projectedBalance)],
+    ["Day-to-day Expenses", formatCurrency(totalExpenses)],
     ["Bills", formatCurrency(totalBills)],
     ["Bills Paid", formatCurrency(totalBillsPaid)],
-    ["Total Spent", formatCurrency(totalSpent)]
+    ["Total Expenses", formatCurrency(totalSpent)]
   ];
 
   const contributionExportHeaders = ["Donor", "Phone", "Address", "Amount"];
@@ -397,7 +397,7 @@ export function SilaiFundReport({
     ["Total", "", formatCurrency(totalExpenses)]
   ];
 
-  const billExportHeaders = ["Bill #", "Vendor", "Item", "Date", "Total", "Paid", "Due"];
+  const billExportHeaders = ["Bill #", "Shop / Person", "Item", "Date", "Total", "Paid", "To Pay"];
   // The export mirrors what's on screen: with the breakdown showing, each
   // bill's payments follow it as indented rows.
   const billExportRows = (): ExportCell[][] => [
@@ -417,12 +417,12 @@ export function SilaiFundReport({
   ];
 
   const fullReportSections = (): ExportSection[] => [
-    { title: "Metrics", headers: metricsExportHeaders, rows: metricsExportRows() },
+    { title: "Summary", headers: metricsExportHeaders, rows: metricsExportRows() },
     ...contributionExportSections(),
     ...(nonCashDonationRows.length > 0
       ? [{ title: "Non-Cash Donations", headers: nonCashExportHeaders, rows: nonCashExportRows() }]
       : []),
-    { title: "Expenses", headers: expenseExportHeaders, rows: expenseExportRows() },
+    { title: "Day-to-day Expenses", headers: expenseExportHeaders, rows: expenseExportRows() },
     { title: "Bills", headers: billExportHeaders, rows: billExportRows() }
   ];
 
@@ -518,7 +518,7 @@ export function SilaiFundReport({
         </article>
         <article className="metric-card" data-state={totalBillsDue > 0 ? "critical" : "positive"}>
           <div className="metric-head">
-            <span>Bills Due</span>
+            <span>Bills to Pay</span>
           </div>
           <div className="metric-value">{formatCurrency(totalBillsDue)}</div>
           <div className="metric-sub">
@@ -527,13 +527,13 @@ export function SilaiFundReport({
         </article>
         <article className="metric-card" data-state={projectedBalance < 0 ? "critical" : "positive"}>
           <div className="metric-head">
-            <span>P&amp;L post settling dues</span>
+            <span>Balance After Paying Bills</span>
           </div>
           <div className="metric-value">{formatCurrency(projectedBalance)}</div>
           <div className="metric-sub">
             {totalBillsDue > 0
-              ? `After clearing the ${formatCurrency(totalBillsDue)} still due`
-              : "Nothing left to settle"}
+              ? `After clearing the ${formatCurrency(totalBillsDue)} still to be paid`
+              : "No bills left to pay"}
           </div>
         </article>
       </div>
@@ -693,7 +693,7 @@ export function SilaiFundReport({
 
       <Section
         printId={sectionId("expenses")}
-        title="Expenses"
+        title="Day-to-day Expenses"
         count={expenseRows.length}
         actions={
           <ExportMenu
@@ -703,7 +703,7 @@ export function SilaiFundReport({
             onExportHtml={() =>
               exportToHtml(
                 `${fileSlug}-expenses.html`,
-                `${title} — Expenses`,
+                `${title} — Day-to-day Expenses`,
                 expenseExportHeaders,
                 expenseExportRows()
               )
@@ -736,7 +736,7 @@ export function SilaiFundReport({
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={2}>Total Expenses</td>
+                  <td colSpan={2}>Total Day-to-day Expenses</td>
                   <td data-label="Amount" className="num">
                     {formatCurrency(totalExpenses)}
                   </td>

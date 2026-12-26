@@ -63,12 +63,15 @@ export function buildMonthlyReportMessage({
   incomeRows,
   expenseRows,
   billRows,
+  bankAndCash,
   now = new Date()
 }: {
   monthLabel: string;
   incomeRows: MessageIncomeRow[];
   expenseRows: MessageExpenseRow[];
   billRows: MessageBillRow[];
+  /** Opening and closing bank/cash balance; left out when not known. */
+  bankAndCash?: { opening: number; closing: number; inProgress: boolean };
   now?: Date;
 }): string {
   const totalReceived = sum(incomeRows);
@@ -85,7 +88,7 @@ export function buildMonthlyReportMessage({
     return lines.join("\n");
   }
 
-  lines.push(`*Received:* ${formatCurrency(totalReceived)}`);
+  lines.push(`*Donations:* ${formatCurrency(totalReceived)}`);
   INCOME_CATEGORY_ORDER.forEach((category) => {
     const categoryTotal = sum(incomeRows.filter((row) => row.category === category));
     if (categoryTotal > 0) {
@@ -94,8 +97,8 @@ export function buildMonthlyReportMessage({
   });
   lines.push("");
 
-  lines.push(`*Spends:* ${formatCurrency(totalSpends)}`);
-  if (totalExpenses > 0) lines.push(`• Expenses — ${formatCurrency(totalExpenses)}`);
+  lines.push(`*Expenses:* ${formatCurrency(totalSpends)}`);
+  if (totalExpenses > 0) lines.push(`• Day-to-day — ${formatCurrency(totalExpenses)}`);
   if (totalBills > 0) lines.push(`• Bills — ${formatCurrency(totalBills)}`);
   lines.push("");
 
@@ -103,12 +106,21 @@ export function buildMonthlyReportMessage({
   // bad state, so they lead the second half of the message.
   lines.push(`*Balance:* ${formatCurrency(balance)}`);
   if (totalBillsDue > 0) {
-    lines.push(`*Bills still due:* ${formatCurrency(totalBillsDue)} of ${formatCurrency(totalBills)}`);
+    lines.push(`*Bills still to be paid:* ${formatCurrency(totalBillsDue)} of ${formatCurrency(totalBills)}`);
   }
   lines.push("");
 
+  if (bankAndCash) {
+    lines.push("*Bank & cash (all funds)*");
+    lines.push(`• Opening balance — ${formatCurrency(bankAndCash.opening)}`);
+    lines.push(
+      `• ${bankAndCash.inProgress ? "Balance so far" : "Closing balance"} — ${formatCurrency(bankAndCash.closing)}`
+    );
+    lines.push("");
+  }
+
   if (expenseRows.length > 0) {
-    lines.push(`*Expenses (${expenseRows.length})*`);
+    lines.push(`*Day-to-day expenses (${expenseRows.length})*`);
     lines.push(
       ...listWithOverflow(
         expenseRows.map((row) => ({

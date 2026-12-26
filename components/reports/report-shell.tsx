@@ -54,7 +54,7 @@ export function ReportShell({
       <div className="print-footer" aria-hidden="true">
         <strong>Notes</strong>
         <ul>
-          <li>Figures are taken from the temple&apos;s accounts, as last updated.</li>
+          <li>Figures are taken from the temple&apos;s records, as last updated.</li>
           <li>All amounts are in Indian rupees (₹).</li>
         </ul>
       </div>
